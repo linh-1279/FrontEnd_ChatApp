@@ -36,6 +36,7 @@
     font-size: 14px;
     line-height: 1.5;
     overflow-wrap: anywhere;
+    white-space: pre-wrap;
 }
 
 .message-time {
@@ -246,6 +247,12 @@
 .chat-window__send-button:hover {
     background: #c5dcf8;
 }
+
+.chat-window__send-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
 .chat-window__actions button,
 .chat-window__toolbar button {
     font-family: "Segoe UI Symbol", "Segoe UI", Arial, sans-serif;

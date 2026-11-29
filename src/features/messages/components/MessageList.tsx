@@ -14,13 +14,17 @@ function MessageList({
 }: MessageListProps) {
     return (
         <div className="message-list">
-            {messages.map((message) => (
-                <MessageBubble
-                    key={message.id}
-                    message={message}
-                    currentUserName={currentUserName}
-                />
-            ))}
+            {messages.length === 0 ? (
+                <p>Chưa có tin nhắn</p>
+            ) : (
+                messages.map((message) => (
+                    <MessageBubble
+                        key={message.id}
+                        message={message}
+                        currentUserName={currentUserName}
+                    />
+                ))
+            )}
         </div>
     )
 }
