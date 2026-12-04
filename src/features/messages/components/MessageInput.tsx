@@ -2,20 +2,29 @@ import { useState } from 'react'
 import '../messages.css'
 
 type MessageInputProps = {
-    onSend: (content: string) => void
+    onSend: (content: string) => void | Promise<void>
 }
 
 function MessageInput({ onSend }: MessageInputProps) {
 
     const [message, setMessage] = useState('')
+    const [sending, setSending] = useState(false)
 
-const handleSend = () => {
+const handleSend = async () => {
     const content = message.trim()
 
-    if (!content) return
+    if (!content || sending) return
 
-    onSend(content)
-    setMessage('')
+    setSending(true)
+
+    try {
+        await onSend(content)
+        setMessage('')
+    } catch {
+        // giu lai noi dung neu gui that bai
+    } finally {
+        setSending(false)
+    }
 }
 
     return (
@@ -34,6 +43,7 @@ const handleSend = () => {
         rows={1}
         value={message}
         onChange={(event) => setMessage(event.target.value)}
+        disabled={sending}
         onKeyDown={(event) => {
             if (event.key === 'Enter' && !event.shiftKey) {
                 event.preventDefault()
@@ -46,8 +56,9 @@ const handleSend = () => {
         type="button"
         className="chat-window__send-button"
         onClick={handleSend}
-    >
-        Gửi
+        disabled={sending || !message.trim()}
+        >
+            {sending ? 'Đang gửi...' : 'Gửi'}
     </button>
 </div>
         </div>

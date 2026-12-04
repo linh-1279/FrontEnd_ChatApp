@@ -39,11 +39,10 @@ function ConversationItem({
             {/* Avatar */}
             <div className="conversation-item__avatar-wrapper">
                 <div
-                    className={`conversation-item__avatar ${
-                        conversation.type === 1
+                    className={`conversation-item__avatar ${conversation.type === 1
                             ? 'conversation-item__avatar--group'
                             : ''
-                    }`}
+                        }`}
                 >
                     {conversation.type === 1 ? '👥' : avatarLetter}
                 </div>
