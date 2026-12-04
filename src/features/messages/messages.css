@@ -269,3 +269,36 @@
 .message-status--error {
     color: #dc2626;
 }
+
+/* ===== EMPTY STATE (khi chưa chọn cuộc trò chuyện) ===== */
+.chat-layout__empty {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    height: 100%;
+    background: #e9ebef;
+}
+
+.chat-layout__empty-content {
+    text-align: center;
+    color: #667085;
+}
+
+.chat-layout__empty-icon {
+    font-size: 64px;
+    margin-bottom: 16px;
+}
+
+.chat-layout__empty-content h2 {
+    margin: 0 0 8px;
+    font-size: 22px;
+    font-weight: 600;
+    color: #172b4d;
+}
+
+.chat-layout__empty-content p {
+    margin: 0;
+    font-size: 14px;
+    color: #8993a4;
+}
