@@ -1,116 +1,179 @@
-const WS_URL = 'wss://chat.longapp.io.vn/chat/chat';
+const WS_URL = 'wss://chat.longapp.io.vn/chat/chat'
 
-export type WebSocketResponse={
+// Kiểu dữ liệu chung mà server trả về qua WebSocket
+export type WebSocketResponse = {
     event?: string
+    status?: string
+    data?: unknown
+    mes?: string
     [key: string]: unknown
 }
-let socket: WebSocket | null = null;
 
-type PendingRequest= {
-        resolve: (value: WebSocketResponse) => void;
-        reject: (reason: Error) => void;
-        timer: ReturnType<typeof setTimeout>;
-    }
-
-let pendingRequest: {
-    [event:string]: PendingRequest} = {}
-
-
-// Tạo kết nối với webSocket
-function connectSocket(): Promise<WebSocket> {
-    return new Promise((resolve, reject) => {
-        if (socket && socket.readyState === WebSocket.OPEN) {
-            resolve(socket);
-            return;
-        }
-
-        if (socket && socket.readyState === WebSocket.CONNECTING) {
-            const connectingSocket=  socket
-            connectingSocket.addEventListener('open', () => {
-            resolve( connectingSocket)}, {once: true})
-
-            connectingSocket.addEventListener('error', () => {
-                    reject(new Error('Không kết nối được với WebSocket'));
-                }, { once: true });
-                return;
-            }
-
-            const ws = new WebSocket(WS_URL);
-            socket = ws
-            ws.onopen=() => {
-                console.log('Đã kết nối WebSocket');
-                resolve(ws);
-            }
-            ws.onmessage = (message) => {
-                try{
-                    const response = JSON.parse(message.data) as WebSocketResponse
-                    const event = response.event
-
-                    if (event) {
-                        const request = pendingRequest[event]
-                        if(request){
-                            clearTimeout(request.timer);
-                            request.resolve(response);
-                            delete pendingRequest[event]
-                        }
-                    }
-                }
-                catch {
-                    console.log('Không thể đọc dữ liệu từ Server');
-                }
-            };
-            ws.onerror = () => {
-                reject(new Error('Lỗi kết nối WebSocket'));
-            };
-
-            ws.onclose=()=>{
-                console.log('WebSocket đã đóng kết nối');
-                socket = null;
-                Object.keys(pendingRequest).forEach((event) => {
-                    const request = pendingRequest[event]
-                        clearTimeout(pendingRequest[event].timer);
-                        request.reject(new Error('Kết nối WebSicjet đã bị đóng'));
-                        delete pendingRequest[event];
-            });
-        };
-    });
+// Lưu thông tin các request đang chờ server phản hồi
+type PendingRequest = {
+    resolve: (value: WebSocketResponse) => void
+    reject: (reason: Error) => void
+    timer: ReturnType<typeof setTimeout>
 }
 
+// Hàm callback dùng khi muốn lắng nghe sự kiện realtime từ server
+type SocketListener = (response: WebSocketResponse) => void
+
+let socket: WebSocket | null = null
+let pendingRequest: Record<string, PendingRequest> = {}
+const eventListeners: Record<string, SocketListener[]> = {}
+
+// Đóng gói dữ liệu theo đúng cấu trúc API của thầy
+function buildRequest(event: string, data?: object) {
+    // Một số lệnh như LOGOUT không cần truyền trường data bên trong
+    if (data === undefined) {
+        return {
+            action: 'onchat',
+            data: {
+                event
+            }
+        }
+    }
+
+    return {
+        action: 'onchat',
+        data: {
+            event,
+            data
+        }
+    }
+}
+
+// Tạo kết nối WebSocket mới hoặc dùng lại kết nối đang mở
+function connectSocket(): Promise<WebSocket> {
+    return new Promise((resolve, reject) => {
+        // Nếu kết nối đang mở sẵn thì dùng lại luôn
+        if (socket && socket.readyState === WebSocket.OPEN) {
+            resolve(socket)
+            return
+        }
+
+        // Nếu socket đang trong quá trình kết nối thì chờ mở xong
+        if (socket && socket.readyState === WebSocket.CONNECTING) {
+            const connectingSocket = socket
+            connectingSocket.addEventListener(
+                'open',
+                () => resolve(connectingSocket),
+                { once: true }
+            )
+            connectingSocket.addEventListener(
+                'error',
+                () => reject(new Error('Không kết nối được với WebSocket')),
+                { once: true }
+            )
+            return
+        }
+
+        // Khởi tạo kết nối WebSocket tới server
+        const ws = new WebSocket(WS_URL)
+        socket = ws
+
+        ws.onopen = () => {
+            console.log('Đã kết nối WebSocket')
+            resolve(ws)
+        }
+
+        // Xử lý mỗi khi server gửi dữ liệu về
+        ws.onmessage = (message) => {
+            try {
+                const response = JSON.parse(message.data) as WebSocketResponse
+                const event = response.event
+
+                if (!event) return
+
+                // Nếu có request đang chờ phản hồi của event này thì trả kết quả về
+                const request = pendingRequest[event]
+                if (request) {
+                    clearTimeout(request.timer)
+                    request.resolve(response)
+                    delete pendingRequest[event]
+                }
+
+                // Báo cho các hàm đang lắng nghe realtime (như nhận tin nhắn mới)
+                const listeners = eventListeners[event]
+                if (listeners) {
+                    listeners.forEach((callback) => callback(response))
+                }
+            } catch {
+                console.log('Không thể đọc dữ liệu từ Server')
+            }
+        }
+
+        ws.onerror = () => {
+            reject(new Error('Lỗi kết nối WebSocket'))
+        }
+
+        // Khi mất kết nối thì dọn dẹp các request đang chờ
+        ws.onclose = () => {
+            console.log('WebSocket đã đóng kết nối')
+            socket = null
+            Object.keys(pendingRequest).forEach((event) => {
+                const request = pendingRequest[event]
+                clearTimeout(request.timer)
+                request.reject(new Error('Kết nối WebSocket đã bị đóng'))
+                delete pendingRequest[event]
+            })
+        }
+    })
+}
+
+// Gửi request và chờ server trả kết quả (dùng cho LOGIN, GET_USER_LIST, CHAT_PEOPLE_GET_MES)
 export async function sendWebSocketEvent(
     event: string,
     data?: object
 ): Promise<WebSocketResponse> {
-    const ws = await connectSocket();
+    const ws = await connectSocket()
+
     return new Promise<WebSocketResponse>((resolve, reject) => {
-        if (pendingRequest[event]){
-            reject(new Error('Yêu cầu đang được xử lý'));
-            return;
+        if (pendingRequest[event]) {
+            reject(new Error('Yêu cầu đang được xử lý'))
+            return
         }
 
-        const timer= setTimeout(() => {
-            delete pendingRequest[event];
-            reject(new Error('Server phản hồi lâu'));
-        }, 15000);
+        // Quá 15 giây không thấy server trả lời thì báo lỗi timeout
+        const timer = setTimeout(() => {
+            delete pendingRequest[event]
+            reject(new Error('Server phản hồi lâu'))
+        }, 15000)
 
         pendingRequest[event] = {
             resolve,
-            reject, timer
-        };
-        const request = data === undefined
-    ? {
-        action: 'onchat',
-        data: {
-            event: event
+            reject,
+            timer
         }
-    }
-    : {
-        action: 'onchat',
-        data: {
-            event: event,
-            data: data
-        }
-    };
 
-ws.send(JSON.stringify(request));
-    });
+        ws.send(JSON.stringify(buildRequest(event, data)))
+    })
+}
+
+// Gửi sự kiện đi mà không cần chờ phản hồi (dùng cho SEND_CHAT)
+export async function sendWebSocketOnly(
+    event: string,
+    data?: object
+): Promise<void> {
+    const ws = await connectSocket()
+    ws.send(JSON.stringify(buildRequest(event, data)))
+}
+
+// Đăng ký lắng nghe sự kiện realtime từ server, trả về hàm để hủy đăng ký khi thoát trang
+export function subscribeSocketEvent(
+    event: string,
+    callback: SocketListener
+): () => void {
+    if (!eventListeners[event]) {
+        eventListeners[event] = []
+    }
+
+    eventListeners[event].push(callback)
+
+    return () => {
+        eventListeners[event] = eventListeners[event].filter(
+            (item) => item !== callback
+        )
+    }
 }
