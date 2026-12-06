@@ -20,13 +20,15 @@ type ConversationState = {
     selectedId: number | null
     loading: boolean
     error: string | null
+    selectedConversation: Conversation | null
 }
 
 const initialState: ConversationState = {
     conversations: [],
     selectedId: null,
     loading: false,
-    error: null
+    error: null,
+    selectedConversation: null
 }
 
 const conversationSlice = createSlice({
@@ -41,13 +43,14 @@ const conversationSlice = createSlice({
         },
 
         // Chọn một cuộc trò chuyện
-        selectConversation: (state, action: PayloadAction<number>) => {
+        selectConversation: (state, action: PayloadAction<number | null>) => {
             state.selectedId = action.payload
 
             // Đánh dấu đã đọc khi chọn
             const conversation = state.conversations.find(
                 (c) => c.id === action.payload
             )
+            state.selectedConversation = conversation ?? null
 
             if (conversation) {
                 conversation.unreadCount = 0
