@@ -81,9 +81,16 @@ export async function getUserList(): Promise<Conversation[]> {
 // Lấy lịch sử tin nhắn của một người hoặc một phòng theo số trang (50 tin/trang)
 export async function getChatMessages(
     name: string,
+    conversationType: ConversationType,
     page: number = 1
 ): Promise<ChatMessage[]> {
-    const response = await sendWebSocketEvent('CHAT_PEOPLE_GET_MES', {
+    // Chat nhóm dùng GET_ROOM_CHAT_MES, chat cá nhân dùng GET_PEOPLE_CHAT_MES
+    const eventName =
+        conversationType === 1
+            ? 'GET_ROOM_CHAT_MES'
+            : 'GET_PEOPLE_CHAT_MES'
+
+    const response = await sendWebSocketEvent(eventName, {
         name,
         page
     })
@@ -99,14 +106,18 @@ export async function getChatMessages(
     // Chat 1-1 server trả về mảng trực tiếp trong data
     if (Array.isArray(response.data)) {
         rawMessages = response.data as ChatMessage[]
-    } else if (
-        // Chat phòng server trả về object có mảng chatMess bên trong
-        response.data &&
-        typeof response.data === 'object' &&
-        'chatMess' in response.data &&
-        Array.isArray((response.data as { chatMess?: unknown }).chatMess)
-    ) {
-        rawMessages = (response.data as { chatMess: ChatMessage[] }).chatMess
+    } else if (response.data && typeof response.data === 'object') {
+        // Chat nhóm server có thể trả mảng trong chatData hoặc chatMess
+        const roomData = response.data as {
+            chatData?: ChatMessage[]
+            chatMess?: ChatMessage[]
+        }
+
+        if (Array.isArray(roomData.chatData)) {
+            rawMessages = roomData.chatData
+        } else if (Array.isArray(roomData.chatMess)) {
+            rawMessages = roomData.chatMess
+        }
     }
 
     // Sắp xếp tin nhắn cũ lên trên, tin mới xuống dưới

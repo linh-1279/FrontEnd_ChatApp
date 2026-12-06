@@ -11,6 +11,8 @@ export type WebSocketResponse = {
 
 // Lưu thông tin các request đang chờ server phản hồi
 type PendingRequest = {
+    requestJson: string
+    promise: Promise<WebSocketResponse>
     resolve: (value: WebSocketResponse) => void
     reject: (reason: Error) => void
     timer: ReturnType<typeof setTimeout>
@@ -128,27 +130,44 @@ export async function sendWebSocketEvent(
     data?: object
 ): Promise<WebSocketResponse> {
     const ws = await connectSocket()
+    const requestJson = JSON.stringify(buildRequest(event, data))
 
-    return new Promise<WebSocketResponse>((resolve, reject) => {
-        if (pendingRequest[event]) {
-            reject(new Error('Yêu cầu đang được xử lý'))
-            return
-        }
+    // Nếu đang gửi đúng yêu cầu y hệt (ví dụ React StrictMode gọi 2 lần) thì dùng chung kết quả
+    const existing = pendingRequest[event]
+    if (existing && existing.requestJson === requestJson) {
+        return existing.promise
+    }
 
-        // Quá 15 giây không thấy server trả lời thì báo lỗi timeout
-        const timer = setTimeout(() => {
-            delete pendingRequest[event]
-            reject(new Error('Server phản hồi lâu'))
-        }, 15000)
+    // Nếu cùng event nhưng đổi nội dung khác (ví dụ đổi người chat) thì hủy yêu cầu cũ
+    if (existing) {
+        clearTimeout(existing.timer)
+        delete pendingRequest[event]
+    }
 
-        pendingRequest[event] = {
-            resolve,
-            reject,
-            timer
-        }
+    let resolveFn!: (value: WebSocketResponse) => void
+    let rejectFn!: (reason: Error) => void
 
-        ws.send(JSON.stringify(buildRequest(event, data)))
+    const promise = new Promise<WebSocketResponse>((resolve, reject) => {
+        resolveFn = resolve
+        rejectFn = reject
     })
+
+    // Quá 15 giây không thấy server trả lời thì báo lỗi timeout
+    const timer = setTimeout(() => {
+        delete pendingRequest[event]
+        rejectFn(new Error('Server phản hồi lâu'))
+    }, 15000)
+
+    pendingRequest[event] = {
+        requestJson,
+        promise,
+        resolve: resolveFn,
+        reject: rejectFn,
+        timer
+    }
+
+    ws.send(requestJson)
+    return promise
 }
 
 // Gửi sự kiện đi mà không cần chờ phản hồi (dùng cho SEND_CHAT)
