@@ -5,6 +5,7 @@ import ChatWindow from '../features/messages/components/ChatWindow'
 import ConversationList from '../components/chat/ConversationList'
 
 import type { ChatMessage } from '../features/messages/messageTypes'
+import { getMessagePreview } from '../features/messages/messageFormat'
 
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import {
@@ -160,7 +161,7 @@ function ChatPage() {
                     dispatch(
                         updateLastMessage({
                             id: selectedConversationRef.current.id,
-                            lastMessage: last.mes,
+                            lastMessage: getMessagePreview(last.mes),
                             lastMessageTime: last.createAt
                         })
                     )
@@ -212,7 +213,7 @@ function ChatPage() {
                 dispatch(
                     updateLastMessage({
                         id: matchedConversation.id,
-                        lastMessage: incomingMessage.mes,
+                        lastMessage: getMessagePreview(incomingMessage.mes),
                         lastMessageTime: incomingMessage.createAt
                     })
                 )
@@ -264,7 +265,7 @@ function ChatPage() {
             dispatch(
                 updateLastMessage({
                     id: selectedConversation.id,
-                    lastMessage: content,
+                    lastMessage: getMessagePreview(content),
                     lastMessageTime: newMessage.createAt
                 })
             )
