@@ -7,6 +7,29 @@ type MessageBubbleProps = {
     currentUserName: string
 }
 
+// Tự động biến các đường dẫn http/https trong nội dung thành link bấm được
+function renderTextWithLinks(text: string) {
+    const parts = text.split(/(https?:\/\/[^\s]+)/g)
+
+    return parts.map((part, index) => {
+        if (part.startsWith('http://') || part.startsWith('https://')) {
+            return (
+                <a
+                    key={index}
+                    className="message-link"
+                    href={part}
+                    target="_blank"
+                    rel="noreferrer"
+                >
+                    {part}
+                </a>
+            )
+        }
+
+        return part
+    })
+}
+
 function MessageBubble({
     message,
     currentUserName
@@ -21,6 +44,12 @@ function MessageBubble({
         return 'none'
     }
 
+    // Tạo link ép tải xuống cho file ảnh/pdf/video trên Cloudinary (file .docx/.zip mặc định tự tải)
+    const getDownloadUrl = (url: string) =>
+        url.includes('/image/upload/') || url.includes('/video/upload/')
+            ? url.replace('/upload/', '/upload/fl_attachment/')
+            : url
+
     return (
         <div className={`message-row ${isMine ? 'message-row--mine' : 'message-row--other'}`}>
             {!isMine && (
@@ -30,6 +59,7 @@ function MessageBubble({
             )}
 
             <div className="message-bubble">
+                {/* Tin nhắn Rich Text */}
                 {formatted?.kind === 'rich' && (
                     <p
                         className="message-content"
@@ -38,24 +68,29 @@ function MessageBubble({
                             fontSize: `${formatted.fontSize}px`
                         }}
                     >
-                        {formatted.text}
+                        {renderTextWithLinks(formatted.text)}
                     </p>
                 )}
 
+                {/* Tin nhắn Sticker */}
                 {formatted?.kind === 'sticker' && (
                     <div className="message-sticker">
                         {formatted.sticker}
                     </div>
                 )}
 
+                {/* Tin nhắn Hình ảnh (bấm vào để xem ảnh gốc) */}
                 {formatted?.kind === 'image' && (
-                    <img
-                        className="message-image"
-                        src={formatted.url}
-                        alt="Hình ảnh"
-                    />
+                    <a href={formatted.url} target="_blank" rel="noreferrer">
+                        <img
+                            className="message-image"
+                            src={formatted.url}
+                            alt="Hình ảnh"
+                        />
+                    </a>
                 )}
 
+                {/* Tin nhắn Video */}
                 {formatted?.kind === 'video' && (
                     <video
                         className="message-video"
@@ -64,9 +99,52 @@ function MessageBubble({
                     />
                 )}
 
+                {/* Tin nhắn Tệp đính kèm: bấm tên để mở tab mới, bấm nút bên phải để tải về */}
+                {formatted?.kind === 'file' && (
+                    <div className="message-file">
+                        <a
+                            className="message-file__link"
+                            href={formatted.url}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            <span className="message-file__icon">
+                                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                                    <polyline points="14 2 14 8 20 8" />
+                                    <line x1="16" y1="13" x2="8" y2="13" />
+                                    <line x1="16" y1="17" x2="8" y2="17" />
+                                </svg>
+                            </span>
+                            <span className="message-file__info">
+                                <span className="message-file__name">
+                                    {formatted.fileName}
+                                </span>
+                                <span className="message-file__hint">
+                                    Nhấn để mở tệp
+                                </span>
+                            </span>
+                        </a>
+
+                        <a
+                            className="message-file__download"
+                            href={getDownloadUrl(formatted.url)}
+                            download={formatted.fileName}
+                            title="Tải xuống"
+                        >
+                            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                                <polyline points="7 10 12 15 17 10" />
+                                <line x1="12" y1="15" x2="12" y2="3" />
+                            </svg>
+                        </a>
+                    </div>
+                )}
+
+                {/* Tin nhắn chữ bình thường (có tự nhận diện link) */}
                 {!formatted && (
                     <p className="message-content">
-                        {message.mes}
+                        {renderTextWithLinks(message.mes)}
                     </p>
                 )}
 

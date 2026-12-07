@@ -402,3 +402,88 @@
     color: #1d4ed8;
     font-weight: 600;
 }
+
+/* Link bấm được trong tin nhắn */
+.message-link {
+    color: #0068ff;
+    text-decoration: underline;
+    word-break: break-all;
+}
+
+/* Thẻ hiển thị tệp đính kèm kiểu Zalo */
+.message-file {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid #dbe4f0;
+    border-radius: 10px;
+    background: #ffffff;
+}
+
+.message-file__link {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+    text-decoration: none;
+    outline: none;
+}
+
+.message-file__icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    border-radius: 8px;
+    background: #eff6ff;
+    color: #2563eb;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.message-file__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.message-file__name {
+    color: #0f172a;
+    font-size: 13px;
+    font-weight: 600;
+    word-break: break-all;
+}
+
+.message-file__hint {
+    color: #64748b;
+    font-size: 11px;
+    margin-top: 2px;
+}
+
+.message-file__download {
+    width: 32px;
+    height: 32px;
+    flex-shrink: 0;
+    border: 1px solid #e2e8f0;
+    border-radius: 6px;
+    background: #f8fafc;
+    color: #334155;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.message-file__download:hover {
+    background: #e2e8f0;
+}
+
+.composer-error {
+    margin: 0;
+    padding: 6px 16px 0;
+    color: #dc2626;
+    font-size: 12px;
+}
