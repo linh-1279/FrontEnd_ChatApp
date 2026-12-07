@@ -32,7 +32,7 @@ const authSlice = createSlice({name: "auth", initialState,
 
                         register: (state, action) => {
                             state.user = action.payload;
-                            state.loggedIn = true;
+                            state.loggedIn = false;
                         },
 
                         updateProfile: (state, action: PayloadAction<Partial<AuthUser>>) => {

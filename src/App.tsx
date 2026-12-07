@@ -1,14 +1,13 @@
-import { useEffect, useRe } from 'react-router-dom'
+import { useEffect, useRef  } from 'react'
 import { Route, Routes, Navigate } from 'react-router-dom'
 import LoginPage from './features/auth/pages/LoginPage'
 import RegisterPage from './features/auth/pages/RegisterPage'
 import ChatPage from './pages/ChatPage'
 import ProtectedRoute from './features/auth/pages/ProtectedRoute'
-import ProfilePage from './features/auth/pages/ProfilePage
+import ProfilePage from './features/auth/pages/ProfilePage'
 import {  useAppDispatch } from './app/hooks'
-import {  login, logout } from './features/auth/authSlice'
+import {  login, logout } from './auth/authSlice'
 import {  reLoginAccount } from './services/authService'
-import { useRef } from 'react'
 
 function App() {
     const dispatch = useAppDispatch()

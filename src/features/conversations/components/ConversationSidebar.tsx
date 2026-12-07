@@ -34,8 +34,8 @@ function ConversationSidebar({ onCreateRoom }: Props) {
                             isSelected={
                                 selectedConversation?.id === conversation.id 
                             }
-                            onSelect={(id) => dispatch(selectConversation(conversations.find(c => c.id === id) ?? null))}>
-                        </ConversationItem>
+                            onSelect={(id) => dispatch(selectConversation(id))}
+                        />
                     ))
                 )}
                 </div>
