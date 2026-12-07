@@ -68,6 +68,12 @@ function connectSocket(): Promise<WebSocket> {
                 () => reject(new Error('Không kết nối được với WebSocket')),
                 { once: true }
             )
+            
+            connectingSocket.addEventListener(
+                'close',
+                () => reject(new Error('WebSocket đã đóng kết nối')),
+                { once: true }
+            )
             return
         }
 
@@ -84,6 +90,7 @@ function connectSocket(): Promise<WebSocket> {
         ws.onmessage = (message) => {
             try {
                 const response = JSON.parse(message.data) as WebSocketResponse
+                console.log('Nhận dữ liệu từ server:', response)
                 const event = response.event
 
                 if (!event) return

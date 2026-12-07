@@ -43,8 +43,8 @@ function ChatPage() {
         (state) => state.auth.user?.username ?? ''
     )
 
-    const isAuthenticated = useAppSelector(
-        (state) => state.auth.isAuthenticated
+    const loggedIn = useAppSelector(
+        (state) => state.auth.loggedIn
     )
 
     // Dữ liệu tin nhắn
@@ -95,14 +95,14 @@ function ChatPage() {
 
     // Nếu chưa đăng nhập thì chuyển về trang đăng nhập
     useEffect(() => {
-        if (!isAuthenticated || !currentUserName) {
+        if (!loggedIn || !currentUserName) {
             navigate('/login', { replace: true })
         }
-    }, [isAuthenticated, currentUserName, navigate])
+    }, [loggedIn, currentUserName, navigate])
 
     // Tải danh sách cuộc trò chuyện từ server khi vào trang chat
     useEffect(() => {
-        if (!isAuthenticated || !currentUserName) return
+        if (!loggedIn || !currentUserName) return
 
         let cancelled = false
 
@@ -130,11 +130,11 @@ function ChatPage() {
         return () => {
             cancelled = true
         }
-    }, [isAuthenticated, currentUserName, dispatch])
+    }, [loggedIn, currentUserName, dispatch])
 
     // Tải lịch sử tin nhắn mỗi khi người dùng chọn cuộc trò chuyện khác
     useEffect(() => {
-        if (!isAuthenticated || !selectedConversationName) {
+        if (!loggedIn || !selectedConversationName) {
             dispatch(clearMessages())
             return
         }
@@ -182,11 +182,11 @@ function ChatPage() {
         return () => {
             cancelled = true
         }
-    }, [isAuthenticated, selectedConversationName, selectedConversationType, dispatch])
+    }, [loggedIn, selectedConversationName, selectedConversationType, dispatch])
 
     // Lắng nghe tin nhắn mới do server đẩy về theo thời gian thực
     useEffect(() => {
-        if (!isAuthenticated || !currentUserName) return
+        if (!loggedIn || !currentUserName) return
 
         const unsubscribe = subscribeIncomingMessages((incomingMessage) => {
             // Bỏ qua nếu là tin do chính mình gửi (đã tự thêm lúc bấm gửi)
@@ -234,7 +234,7 @@ function ChatPage() {
         return () => {
             unsubscribe()
         }
-    }, [isAuthenticated, currentUserName, dispatch])
+    }, [loggedIn, currentUserName, dispatch])
 
     // Xử lý chọn cuộc trò chuyện
     const handleSelectConversation = (id: number) => {

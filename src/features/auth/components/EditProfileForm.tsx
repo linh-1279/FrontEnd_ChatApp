@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { FormEvent } from 'react'
 
 import { useAppDispatch, useAppSelector } from '../../../app/hooks'
-import { updateProfile } from '../authSlice'
+import { updateProfile } from '../auth'
 
 type EditProfileFormProps = {
     onClose: () => void

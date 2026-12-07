@@ -33,11 +33,18 @@ function RegisterPage(){
             return;
         }
 
-        if(!/^[a-zA-z0-9_]+$/.test(password)){
+        // kiểm tra username
+        if(!/^[a-zA-Z0-9_]+$/.test(username.trim())){
             setError('Tên người dùng chỉ được chứa chữ cái, số. và dấu gạch dưới');
             return;
         }
+        // kiểm tra email
+         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+\.[^s@]+$/.test(email.trim())){
+            setError('Email không hợp lệ');
+            return;
+        }
 
+        // kiểm tra mật khẩu
         if(password.length < 8){
             setError('Mật khẩu phải có ít nhất 8 ký tự');
             return;

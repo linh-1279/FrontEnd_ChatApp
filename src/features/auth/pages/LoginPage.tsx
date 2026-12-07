@@ -1,10 +1,10 @@
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import type { SubmitEvent } from 'react'
-import { useNavigate, Link } from 'react-router-dom'
+import {  Link, Navigate } from 'react-router-dom'
 
-import { useAppDispatch } from './.././../../app/hooks'
-import { login } from '../authSlice'
+import { useAppDispatch, useAppSelector } from './.././../../app/hooks'
+import { login } from '../auth'
 import { loginAccount } from './../../../services/authService'
 
 import AuthLayout from './../../../components/AuthLayout'
@@ -13,14 +13,21 @@ import '../../auth/auth.css'
 
 function LoginPage() {
     const [username, setUsername] = useState('')
-    // const [email, setEmail] = useState('')
     const [password, setPassword] = useState('')
     const [error, setError] = useState('')
     const [loading, setLoading] = useState(false);
-
-    const navigate = useNavigate()
+    
     const dispatch = useAppDispatch()
 
+    const { loggedIn, checking } = useAppSelector((state) => state.auth)
+   
+        if (checking) {
+            return 
+        }
+        if (loggedIn) {
+            return <Navigate to= '/chat' replace />
+        }
+    
     // Xử lý khi người dùng nhấn nút đăng nhập
     async function handleLogin(e: SubmitEvent) {
         e.preventDefault() 
@@ -34,9 +41,13 @@ function LoginPage() {
             setLoading(true);
             setError('')
             const response = await loginAccount(username.trim(), password);
+
+            // lưu thông tin đăng nhập
+            localStorage.setItem('username', username.trim())
+            localStorage.setItem('RE_LOGIN_CODE', response.RE_LOGIN_CODE)
+            // Cập nhật Redux
             dispatch(login({ user: { username: username.trim() },
             reLoginCode: response.RE_LOGIN_CODE}))
-            navigate('/chat');
         }
     catch(err){
         if(err instanceof Error){

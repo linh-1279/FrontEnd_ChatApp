@@ -45,6 +45,28 @@ export async function loginAccount(
     }
 }
 
+// Đăng nhập lại khi tải lại trang
+export async function reLoginAccount(
+    user: string,
+    code: string
+): Promise<{RE_LOGIN_CODE: string}>{
+    const response = await sendWebSocketEvent('RE_LOGIN', {
+        user, code})
+
+        if(response.status !== 'success'){
+            throw new Error(
+                getErrorMessage(response, 'Đã hết phiên đăng nhập, xin mời đăng nhập lại')
+        )
+    }
+    const data = response.data
+    if(!data || typeof data !== 'object' || !('RE_LOGIN_CODE' in data) || typeof data.RE_LOGIN_CODE !== 'string'){
+        
+            throw new Error('Server không trả về mã đăng nhập')
+        }
+        return {
+            RE_LOGIN_CODE: data.RE_LOGIN_CODE
+        }
+}
 // Đăng ký
 export async function registerAccount(
     user: string,
