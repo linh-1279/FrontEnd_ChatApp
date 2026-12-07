@@ -34,6 +34,11 @@ function LoginPage() {
             setLoading(true);
             setError('')
             const response = await loginAccount(username.trim(), password);
+
+            // lưu thông tin đăng nhập
+            localStorage.setItem('username', username.trim())
+            localStorage.setItem('RE_LOGIN_CODE', response.RE_LOGIN_CODE)
+            // Cập nhật Redux
             dispatch(login({ user: { username: username.trim() },
             reLoginCode: response.RE_LOGIN_CODE}))
             navigate('/chat');
