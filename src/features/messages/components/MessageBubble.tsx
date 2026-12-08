@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import type { ChatMessage } from '../messageTypes'
 import { parseFormattedMessage } from '../messageFormat'
 import '../messages.css'
@@ -34,6 +35,8 @@ function MessageBubble({
     message,
     currentUserName
 }: MessageBubbleProps) {
+    const [previewOpen, setPreviewOpen] = useState(false)
+
     const isMine = message.name === currentUserName
     const formatted = parseFormattedMessage(message.mes)
 
@@ -79,15 +82,37 @@ function MessageBubble({
                     </div>
                 )}
 
-                {/* Tin nhắn Hình ảnh (bấm vào để xem ảnh gốc) */}
+                {/* Tin nhắn Hình ảnh: bấm vào để phóng to ngay tại chỗ */}
                 {formatted?.kind === 'image' && (
-                    <a href={formatted.url} target="_blank" rel="noreferrer">
+                    <>
                         <img
-                            className="message-image"
+                            className="message-image message-image--clickable"
                             src={formatted.url}
                             alt="Hình ảnh"
+                            onClick={() => setPreviewOpen(true)}
                         />
-                    </a>
+
+                        {previewOpen && (
+                            <div
+                                className="image-preview-overlay"
+                                onClick={() => setPreviewOpen(false)}
+                            >
+                                <button
+                                    type="button"
+                                    className="image-preview-close"
+                                    onClick={() => setPreviewOpen(false)}
+                                >
+                                    ×
+                                </button>
+                                <img
+                                    className="image-preview-full"
+                                    src={formatted.url}
+                                    alt="Xem ảnh phóng to"
+                                    onClick={(e) => e.stopPropagation()}
+                                />
+                            </div>
+                        )}
+                    </>
                 )}
 
                 {/* Tin nhắn Video */}
