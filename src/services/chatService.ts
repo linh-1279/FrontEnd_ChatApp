@@ -175,3 +175,62 @@ export function subscribeIncomingMessages(
         onMessage(newMessage)
     })
 }
+
+// Kiểm tra tài khoản người dùng có tồn tại trên hệ thống hay không
+export async function checkUserExist(user: string): Promise<boolean> {
+    try {
+        const response = await sendWebSocketEvent(
+            'CHECK_USER_EXIST',
+            { user },
+            4000
+        )
+
+        if (response.status !== 'success') {
+            throw new Error(
+                getErrorMessage(response, 'Không tìm thấy người dùng này')
+            )
+        }
+
+        if (typeof response.data === 'boolean') {
+            return response.data
+        }
+
+        if (
+            response.data &&
+            typeof response.data === 'object' &&
+            'status' in response.data
+        ) {
+            return Boolean((response.data as { status: unknown }).status)
+        }
+
+        return true
+    } catch (err) {
+        // Nếu server không phản hồi sự kiện CHECK_USER_EXIST (timeout), bỏ qua kiểm tra để không chặn luồng nhắn tin
+        if (err instanceof Error && err.message === 'Server phản hồi lâu') {
+            return true
+        }
+        throw err
+    }
+}
+
+// Tạo nhóm chat mới trên server
+export async function createRoom(name: string): Promise<void> {
+    const response = await sendWebSocketEvent('CREATE_ROOM', { name })
+
+    if (response.status !== 'success') {
+        throw new Error(
+            getErrorMessage(response, 'Không thể tạo nhóm chat')
+        )
+    }
+}
+
+// Tham gia một nhóm chat đã tồn tại trên server
+export async function joinRoom(name: string): Promise<void> {
+    const response = await sendWebSocketEvent('JOIN_ROOM', { name })
+
+    if (response.status !== 'success') {
+        throw new Error(
+            getErrorMessage(response, 'Không thể tham gia nhóm chat')
+        )
+    }
+}

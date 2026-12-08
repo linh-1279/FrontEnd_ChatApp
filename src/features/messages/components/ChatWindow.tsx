@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import MessageInput from './MessageInput'
-import type { ChatMessage } from '../messageTypes'
+import type { ChatMessage, ChatMessageType } from '../messageTypes'
 import { getMessagePreview } from '../messageFormat'
 import MessageList from './MessageList'
 import MessageStatus from './MessageStatus'
@@ -10,6 +10,8 @@ type ChatWindowProps = {
     messages: ChatMessage[]
     currentUserName: string
     conversationName: string
+    conversationType?: ChatMessageType
+    members?: string[]
     onSendMessage: (content: string) => void | Promise<void>
     loading: boolean
     error: string | null
@@ -19,6 +21,8 @@ function ChatWindow({
     messages,
     currentUserName,
     conversationName,
+    conversationType,
+    members,
     onSendMessage,
     loading,
     error
@@ -48,18 +52,30 @@ function ChatWindow({
         }
     }, [messages, keyword])
 
+    // Hiển thị tiêu đề phụ phù hợp với chat cá nhân hay nhóm chat
+    const conversationSubtitle =
+        conversationType === 1
+            ? members && members.length > 0
+                ? `Nhóm chat • ${members.length + 1} thành viên`
+                : 'Nhóm chat'
+            : conversationType === 0
+              ? 'Cuộc trò chuyện cá nhân'
+              : 'Cuộc trò chuyện'
+
     return (
         <section className="chat-window">
             {/* Header cuộc trò chuyện */}
             <header className="chat-window__header">
                 <div className="chat-window__user">
                     <div className="chat-window__avatar">
-                        {conversationName.charAt(0).toUpperCase()}
+                        {conversationType === 1
+                            ? '👥'
+                            : conversationName.charAt(0).toUpperCase()}
                     </div>
 
                     <div className="chat-window__user-info">
                         <h2>{conversationName}</h2>
-                        <span>Cuộc trò chuyện</span>
+                        <span>{conversationSubtitle}</span>
                     </div>
                 </div>
 
