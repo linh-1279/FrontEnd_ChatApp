@@ -1,6 +1,5 @@
 import { configureStore } from '@reduxjs/toolkit'
-
-import authReducer from '../features/auth/authSlice'
+import authReducer from '../auth/authSlice'
 import messageReducer from '../features/messages/messageSlice'
 import conversationReducer from '../features/conversations/conversationSlice'
 
