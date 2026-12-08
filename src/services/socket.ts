@@ -134,7 +134,8 @@ function connectSocket(): Promise<WebSocket> {
 // Gửi request và chờ server trả kết quả (dùng cho LOGIN, GET_USER_LIST, CHAT_PEOPLE_GET_MES)
 export async function sendWebSocketEvent(
     event: string,
-    data?: object
+    data?: object,
+    timeoutMs: number = 15000
 ): Promise<WebSocketResponse> {
     const ws = await connectSocket()
     const requestJson = JSON.stringify(buildRequest(event, data))
@@ -159,11 +160,11 @@ export async function sendWebSocketEvent(
         rejectFn = reject
     })
 
-    // Quá 15 giây không thấy server trả lời thì báo lỗi timeout
+    // Quá thời gian chờ mà không thấy server trả lời thì báo lỗi timeout
     const timer = setTimeout(() => {
         delete pendingRequest[event]
         rejectFn(new Error('Server phản hồi lâu'))
-    }, 15000)
+    }, timeoutMs)
 
     pendingRequest[event] = {
         requestJson,
