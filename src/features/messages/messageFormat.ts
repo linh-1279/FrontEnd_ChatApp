@@ -24,6 +24,11 @@ export type FormattedMessagePayload =
           kind: 'video'
           url: string
       }
+    | {
+          kind: 'file'
+          url: string
+          fileName: string
+      }
 
 // Danh sách sticker có sẵn để người dùng chọn nhanh
 export const STICKER_LIST = [
@@ -81,6 +86,18 @@ export function parseFormattedMessage(raw: string): FormattedMessagePayload | nu
             return { kind: 'video', url: parsed.url }
         }
 
+        if (
+            parsed.kind === 'file' &&
+            typeof parsed.url === 'string' &&
+            typeof parsed.fileName === 'string'
+        ) {
+            return {
+                kind: 'file',
+                url: parsed.url,
+                fileName: parsed.fileName
+            }
+        }
+
         return null
     } catch {
         return null
@@ -96,6 +113,7 @@ export function getMessagePreview(raw: string): string {
     if (parsed.kind === 'sticker') return `[Sticker] ${parsed.sticker}`
     if (parsed.kind === 'image') return '[Hình ảnh]'
     if (parsed.kind === 'video') return '[Video]'
+    if (parsed.kind === 'file') return `[Tệp] ${parsed.fileName}`
 
     return raw
 }
