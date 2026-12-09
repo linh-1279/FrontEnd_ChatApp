@@ -46,6 +46,7 @@
     font-size: clamp(28px, 4vw, 52px);
     line-height: 1.2;
     margin-bottom: 20px;
+    color: #ffffff;
 }
 
 .auth-intro p{
@@ -134,7 +135,7 @@
 .password-toggle{
     position: absolute;
     right: 10px;
-    top: 50px;
+    top: 50%;
     transform: translateY(-50%);
     border: none;
     background: transparent;

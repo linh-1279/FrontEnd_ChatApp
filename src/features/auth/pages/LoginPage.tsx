@@ -1,5 +1,5 @@
 
-import { useState, useEffect } from 'react'
+import { useState } from 'react'
 import type { SubmitEvent } from 'react'
 import {  Link, Navigate } from 'react-router-dom'
 
@@ -22,7 +22,7 @@ function LoginPage() {
     const { loggedIn, checking } = useAppSelector((state) => state.auth)
    
         if (checking) {
-            return 
+            return <p>Đang kiểm tra đăng nhập...</p>
         }
         if (loggedIn) {
             return <Navigate to= '/chat' replace />
