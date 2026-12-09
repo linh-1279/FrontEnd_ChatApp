@@ -38,7 +38,7 @@ function ProfilePage(){
         return(
             <div>
                 <h2>Bạn chưa đăng nhập</h2>
-                <button onClick={() => navigate('login')}>
+                <button onClick={() => navigate('/login')}>
                     Đăng nhập
                 </button>
             </div>

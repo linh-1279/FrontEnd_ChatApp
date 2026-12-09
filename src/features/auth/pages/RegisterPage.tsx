@@ -39,7 +39,7 @@ function RegisterPage(){
             return;
         }
         // kiểm tra email
-         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+\.[^s@]+$/.test(email.trim())){
+         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+\.[^\s@]+$/.test(email.trim())){
             setError('Email không hợp lệ');
             return;
         }
@@ -55,6 +55,12 @@ function RegisterPage(){
         }
         if(!/[A-z]/.test(password)){
             setError('Mật khẩu phải có ít nhất 1 chữ in hoa');
+            return;
+        }
+
+        // kiểm tra xác nhận mật khẩu
+        if(password !== confirmPassword){
+            setError('Mật khẩu xác nhận không khớp');
             return;
         }
     
