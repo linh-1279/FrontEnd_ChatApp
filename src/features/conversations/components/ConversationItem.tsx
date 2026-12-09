@@ -13,7 +13,7 @@ function ConversationItem({
     onSelect
 }: ConversationItemProps) {
     // Lấy chữ cái đầu để hiển thị avatar
-    const avatarLetter = conversation.name.charAt(0).toUpperCase()
+    const avatarLetter = conversation.name.trim().charAt(0).toUpperCase()
 
     // Xác định class cho trạng thái đã chọn
     const itemClass = [
@@ -40,8 +40,8 @@ function ConversationItem({
             <div className="conversation-item__avatar-wrapper">
                 <div
                     className={`conversation-item__avatar ${conversation.type === 1
-                            ? 'conversation-item__avatar--group'
-                            : ''
+                        ? 'conversation-item__avatar--group'
+                        : ''
                         }`}
                 >
                     {conversation.type === 1 ? '👥' : avatarLetter}
