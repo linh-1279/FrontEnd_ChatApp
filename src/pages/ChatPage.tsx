@@ -19,11 +19,14 @@ import {
     setConversations,
     selectConversation,
     addConversation,
+    clearConversations,
     updateLastMessage,
     incrementUnread,
     setConversationsLoading,
     setConversationsError
 } from '../features/conversations/conversationSlice'
+import { logout } from '../auth/authSlice'
+import { logoutAccount } from '../services/authService'
 import {
     getUserList,
     getChatMessages,
@@ -45,6 +48,10 @@ function ChatPage() {
     // Thông tin tài khoản đang đăng nhập từ Redux
     const currentUserName = useAppSelector(
         (state) => state.auth.user?.username ?? ''
+    )
+
+    const currentUserEmail = useAppSelector(
+        (state) => state.auth.user?.email
     )
 
     const loggedIn = useAppSelector(
@@ -183,7 +190,7 @@ function ChatPage() {
                 if (
                     pending &&
                     pending.name.toLowerCase() ===
-                        selectedConversationName.toLowerCase() &&
+                    selectedConversationName.toLowerCase() &&
                     pending.type === selectedConversationType &&
                     currentUserName
                 ) {
@@ -290,6 +297,27 @@ function ChatPage() {
             unsubscribe()
         }
     }, [loggedIn, currentUserName, dispatch])
+
+    // Xử lý mở trang thông tin tài khoản
+    const handleOpenProfile = () => {
+        navigate('/profile')
+    }
+
+    // Xử lý đăng xuất từ menu tài khoản
+    const handleLogout = async () => {
+        try {
+            await logoutAccount()
+        } catch {
+            // Vẫn dọn phiên đăng nhập ở client dù server không phản hồi
+        } finally {
+            localStorage.removeItem('username')
+            localStorage.removeItem('RE_LOGIN_CODE')
+            dispatch(clearConversations())
+            dispatch(clearMessages())
+            dispatch(logout())
+            navigate('/login', { replace: true })
+        }
+    }
 
     // Xử lý chọn cuộc trò chuyện
     const handleSelectConversation = (id: number) => {
@@ -462,6 +490,9 @@ function ChatPage() {
                 loading={conversationsLoading}
                 error={conversationsError}
                 currentUserName={currentUserName}
+                currentUserEmail={currentUserEmail}
+                onOpenProfile={handleOpenProfile}
+                onLogout={handleLogout}
                 onAddFriend={handleAddFriend}
                 onCreateGroup={handleCreateGroup}
                 onJoinGroup={handleJoinGroup}

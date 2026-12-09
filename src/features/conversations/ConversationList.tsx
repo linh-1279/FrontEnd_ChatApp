@@ -3,6 +3,7 @@ import { useState } from 'react'
 import type { Conversation } from './conversationSlice'
 import ConversationItem from './components/ConversationItem'
 import NewConversationModal from './components/NewConversationModal'
+import UserMenu from './components/UserMenu'
 import './conversations.css'
 
 type FilterTab = 'all' | 'people' | 'room'
@@ -14,6 +15,9 @@ type ConversationListProps = {
     loading: boolean
     error: string | null
     currentUserName?: string
+    currentUserEmail?: string
+    onOpenProfile?: () => void
+    onLogout?: () => Promise<void> | void
     onAddFriend?: (username: string, greeting?: string) => Promise<void>
     onCreateGroup?: (
         groupName: string,
@@ -30,6 +34,9 @@ function ConversationList({
     loading,
     error,
     currentUserName = '',
+    currentUserEmail,
+    onOpenProfile,
+    onLogout,
     onAddFriend,
     onCreateGroup,
     onJoinGroup
@@ -37,11 +44,6 @@ function ConversationList({
     const [searchText, setSearchText] = useState('')
     const [activeTab, setActiveTab] = useState<FilterTab>('all')
     const [isNewModalOpen, setIsNewModalOpen] = useState(false)
-
-    // Chữ cái đại diện cho người dùng hiện tại trên header
-    const userAvatarLetter = currentUserName
-        ? currentUserName.trim().charAt(0).toUpperCase()
-        : 'L'
 
     // Lọc danh sách theo tab (Tất cả / Cá nhân / Nhóm) và từ khóa tìm kiếm
     const filteredConversations = conversations.filter((conversation) => {
@@ -54,16 +56,16 @@ function ConversationList({
     })
 
     return (
-        <aside className="conversation-sidebar">
-            {/* Header: thông tin user và nút dấu + để kết bạn / tạo nhóm chat */}
+        <aside className="conversation-sidebar">{ }
             <header className="conversation-sidebar__header">
                 <div className="conversation-sidebar__user">
-                    <div
-                        className="conversation-sidebar__user-avatar"
-                        title={currentUserName || undefined}
-                    >
-                        {userAvatarLetter}
-                    </div>
+                    <UserMenu
+                        currentUserName={currentUserName}
+                        currentUserEmail={currentUserEmail}
+                        onOpenProfile={onOpenProfile}
+                        onLogout={onLogout}
+                        onBeforeOpen={() => setIsNewModalOpen(false)}
+                    />
                     <h2 className="conversation-sidebar__title">Tin nhắn</h2>
                 </div>
 
@@ -106,33 +108,30 @@ function ConversationList({
             <div className="conversation-sidebar__tabs">
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${
-                        activeTab === 'all'
-                            ? 'conversation-sidebar__tab--active'
-                            : ''
-                    }`}
+                    className={`conversation-sidebar__tab ${activeTab === 'all'
+                        ? 'conversation-sidebar__tab--active'
+                        : ''
+                        }`}
                     onClick={() => setActiveTab('all')}
                 >
                     Tất cả
                 </button>
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${
-                        activeTab === 'people'
-                            ? 'conversation-sidebar__tab--active'
-                            : ''
-                    }`}
+                    className={`conversation-sidebar__tab ${activeTab === 'people'
+                        ? 'conversation-sidebar__tab--active'
+                        : ''
+                        }`}
                     onClick={() => setActiveTab('people')}
                 >
                     Cá nhân
                 </button>
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${
-                        activeTab === 'room'
-                            ? 'conversation-sidebar__tab--active'
-                            : ''
-                    }`}
+                    className={`conversation-sidebar__tab ${activeTab === 'room'
+                        ? 'conversation-sidebar__tab--active'
+                        : ''
+                        }`}
                     onClick={() => setActiveTab('room')}
                 >
                     Nhóm
