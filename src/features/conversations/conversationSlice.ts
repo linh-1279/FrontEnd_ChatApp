@@ -12,6 +12,7 @@ export interface Conversation {
     lastMessageTime: string   // Thời gian tin nhắn cuối cùng
     unreadCount: number       // Số tin nhắn chưa đọc
     online?: boolean          // Trạng thái trực tuyến (chỉ cho chat cá nhân)
+    members?: string[]        // Danh sách thành viên (chỉ cho nhóm chat)
 }
 
 // Trạng thái phần cuộc trò chuyện
@@ -57,21 +58,23 @@ const conversationSlice = createSlice({
             }
         },
 
-        addConversations(state, action: PayloadAction<Conversation>) {
-            state.conversations.unshift(action.payload)
-        },
+        // Thêm một cuộc trò chuyện mới (tránh thêm trùng tên và loại)
+        addConversation: (state, action: PayloadAction<Conversation>) => {
+            const exists = state.conversations.some(
+                (c) =>
+                    c.type === action.payload.type &&
+                    c.name.toLowerCase() === action.payload.name.toLowerCase()
+            )
 
-        // removeConversations(state, action: PayloadAction<string>) {
-        //     state.conversations = state.conversations.filter(
-        //         conversation => conversation.name !== action.payload)
-        //     if (state.selectedId?.id === action.payload) {
-        //         state.selectedId = null
-        //     }
-        // },
+            if (!exists) {
+                state.conversations.unshift(action.payload)
+            }
+        },
 
         clearConversations(state) {
             state.conversations = []
             state.selectedId = null
+            state.selectedConversation = null
         },
 
         // Cập nhật tin nhắn cuối cùng của cuộc trò chuyện
@@ -124,6 +127,8 @@ const conversationSlice = createSlice({
 export const {
     setConversations,
     selectConversation,
+    addConversation,
+    clearConversations,
     updateLastMessage,
     incrementUnread,
     setConversationsLoading,

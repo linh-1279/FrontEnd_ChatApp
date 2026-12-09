@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import ChatWindow from '../features/messages/components/ChatWindow'
-import ConversationList from '../components/chat/ConversationList'
+import ConversationList from '../features/conversations/ConversationList'
 
 import type { ChatMessage } from '../features/messages/messageTypes'
 import { getMessagePreview } from '../features/messages/messageFormat'
@@ -18,6 +18,7 @@ import {
 import {
     setConversations,
     selectConversation,
+    addConversation,
     updateLastMessage,
     incrementUnread,
     setConversationsLoading,
@@ -28,7 +29,10 @@ import {
     getChatMessages,
     sendChatMessage,
     subscribeIncomingMessages,
-    formatCurrentTime
+    formatCurrentTime,
+    checkUserExist,
+    createRoom,
+    joinRoom
 } from '../services/chatService'
 
 import '../features/messages/messages.css'
@@ -92,6 +96,13 @@ function ChatPage() {
 
     const selectedConversationRef = useRef(selectedConversation)
     selectedConversationRef.current = selectedConversation
+
+    // Lưu lời chào mở đầu cần gửi ngay sau khi mở cuộc trò chuyện mới
+    const pendingGreetingRef = useRef<{
+        name: string
+        type: 0 | 1
+        mes: string
+    } | null>(null)
 
     // Nếu chưa đăng nhập thì chuyển về trang đăng nhập
     useEffect(() => {
@@ -166,8 +177,46 @@ function ChatPage() {
                         })
                     )
                 }
+
+                // Nếu vừa kết bạn kèm lời chào thì gửi tin nhắn mở đầu ngay sau khi tải xong lịch sử
+                const pending = pendingGreetingRef.current
+                if (
+                    pending &&
+                    pending.name.toLowerCase() ===
+                        selectedConversationName.toLowerCase() &&
+                    pending.type === selectedConversationType &&
+                    currentUserName
+                ) {
+                    pendingGreetingRef.current = null
+                    await sendChatMessage(
+                        selectedConversationName,
+                        pending.mes,
+                        pending.type
+                    )
+
+                    const greetingMessage: ChatMessage = {
+                        id: Date.now(),
+                        name: currentUserName,
+                        to: selectedConversationName,
+                        mes: pending.mes,
+                        createAt: formatCurrentTime(),
+                        type: selectedConversationType
+                    }
+
+                    dispatch(addMessage(greetingMessage))
+                    if (selectedConversationRef.current) {
+                        dispatch(
+                            updateLastMessage({
+                                id: selectedConversationRef.current.id,
+                                lastMessage: getMessagePreview(pending.mes),
+                                lastMessageTime: greetingMessage.createAt
+                            })
+                        )
+                    }
+                }
             } catch (err) {
                 if (!cancelled) {
+                    pendingGreetingRef.current = null
                     const message =
                         err instanceof Error
                             ? err.message
@@ -182,7 +231,13 @@ function ChatPage() {
         return () => {
             cancelled = true
         }
-    }, [loggedIn, selectedConversationName, selectedConversationType, dispatch])
+    }, [
+        loggedIn,
+        currentUserName,
+        selectedConversationName,
+        selectedConversationType,
+        dispatch
+    ])
 
     // Lắng nghe tin nhắn mới do server đẩy về theo thời gian thực
     useEffect(() => {
@@ -241,6 +296,125 @@ function ChatPage() {
         dispatch(selectConversation(id))
     }
 
+    // Xử lý kết bạn với người dùng mới chưa có trong danh sách hội thoại
+    const handleAddFriend = async (username: string, greeting?: string) => {
+        const existing = conversationsRef.current.find(
+            (c) =>
+                c.type === 0 &&
+                c.name.toLowerCase() === username.toLowerCase()
+        )
+        if (existing) {
+            dispatch(selectConversation(existing.id))
+            return
+        }
+
+        const userExists = await checkUserExist(username)
+        if (!userExists) {
+            throw new Error(
+                `Tài khoản "${username}" không tồn tại trên hệ thống`
+            )
+        }
+
+        const newId = Date.now()
+        const now = formatCurrentTime()
+
+        if (greeting) {
+            pendingGreetingRef.current = {
+                name: username,
+                type: 0,
+                mes: greeting
+            }
+        }
+
+        dispatch(
+            addConversation({
+                id: newId,
+                name: username,
+                type: 0,
+                lastMessage: greeting ? getMessagePreview(greeting) : '',
+                lastMessageTime: now,
+                unreadCount: 0
+            })
+        )
+        dispatch(selectConversation(newId))
+    }
+
+    // Xử lý tạo nhóm chat mới với nhiều thành viên
+    const handleCreateGroup = async (
+        groupName: string,
+        members: string[],
+        sendInvite: boolean
+    ) => {
+        await createRoom(groupName)
+
+        const newId = Date.now()
+        const now = formatCurrentTime()
+
+        if (sendInvite && members.length > 0) {
+            const inviteText = `Mình vừa tạo nhóm "${groupName}", hãy tham gia cùng mọi người nhé!`
+            await Promise.allSettled(
+                members.map(async (member) => {
+                    await sendChatMessage(member, inviteText, 0)
+                    const matched = conversationsRef.current.find(
+                        (c) =>
+                            c.type === 0 &&
+                            c.name.toLowerCase() === member.toLowerCase()
+                    )
+                    if (matched) {
+                        dispatch(
+                            updateLastMessage({
+                                id: matched.id,
+                                lastMessage: getMessagePreview(inviteText),
+                                lastMessageTime: now
+                            })
+                        )
+                    }
+                })
+            )
+        }
+
+        dispatch(
+            addConversation({
+                id: newId,
+                name: groupName,
+                type: 1,
+                lastMessage: `Nhóm gồm ${members.length + 1} thành viên`,
+                lastMessageTime: now,
+                unreadCount: 0,
+                members
+            })
+        )
+        dispatch(selectConversation(newId))
+    }
+
+    // Xử lý tham gia nhóm đã tồn tại nếu người dùng chọn tham gia
+    const handleJoinGroup = async (groupName: string) => {
+        await joinRoom(groupName)
+
+        const existing = conversationsRef.current.find(
+            (c) =>
+                c.type === 1 &&
+                c.name.toLowerCase() === groupName.toLowerCase()
+        )
+        if (existing) {
+            dispatch(selectConversation(existing.id))
+            return
+        }
+
+        const newId = Date.now()
+        dispatch(
+            addConversation({
+                id: newId,
+                name: groupName,
+                type: 1,
+                lastMessage: 'Đã tham gia nhóm',
+                lastMessageTime: formatCurrentTime(),
+                unreadCount: 0
+            })
+        )
+        dispatch(selectConversation(newId))
+    }
+
     // Xử lý khi người dùng gửi tin nhắn
     const handleSendMessage = async (content: string) => {
         if (!selectedConversation || !currentUserName) return
@@ -287,6 +461,10 @@ function ChatPage() {
                 onSelectConversation={handleSelectConversation}
                 loading={conversationsLoading}
                 error={conversationsError}
+                currentUserName={currentUserName}
+                onAddFriend={handleAddFriend}
+                onCreateGroup={handleCreateGroup}
+                onJoinGroup={handleJoinGroup}
             />
 
             {/* Khu vực chat chính */}
@@ -295,6 +473,8 @@ function ChatPage() {
                     messages={messages}
                     currentUserName={currentUserName}
                     conversationName={selectedConversation.name}
+                    conversationType={selectedConversation.type}
+                    members={selectedConversation.members}
                     onSendMessage={handleSendMessage}
                     loading={messagesLoading}
                     error={messagesError}
