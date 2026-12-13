@@ -4,6 +4,8 @@ import ChatPage from '../pages/ChatPage'
 import LoginPage from '../features/auth/pages/LoginPage'
 import RegisterPage from '../features/auth/pages/RegisterPage'
 import ProfilePage from '../features/auth/pages/ProfilePage'
+import ProtectedRoute from '../features/auth/pages/ProtectedRoute'
+
 // Cấu hình các đường dẫn của ứng dụng
 const router = createBrowserRouter([
     {
@@ -19,12 +21,17 @@ const router = createBrowserRouter([
         element: <RegisterPage />
     },
     {
-        path: '/chat',
-        element: <ChatPage />
-    },
-    {
-        path: '/profile',
-        element: <ProfilePage />
+        element: <ProtectedRoute />,
+        children: [
+            {
+                path: '/chat',
+                element: <ChatPage />
+            },
+            {
+                path: '/profile',
+                element: <ProfilePage />
+            }
+        ]
     },
     {
         path: '*',
