@@ -79,6 +79,7 @@
 }
 
 .chat-window {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -109,6 +110,7 @@
 }
 
 .chat-window__avatar {
+    position: relative;
     width: 40px;
     height: 40px;
     flex-shrink: 0;
@@ -634,10 +636,6 @@
 }
 
 /* Chấm trạng thái Online / Offline trên Header chat 1-1 */
-.chat-window__avatar {
-    position: relative;
-}
-
 .online-dot {
     position: absolute;
     right: 0;
@@ -659,4 +657,293 @@
 .chat-window__user-info span.status-text--online {
     color: #16a34a;
     font-weight: 500;
+}
+
+/* Bọc bong bóng và thanh thao tác nhanh khi rê chuột */
+.message-bubble-wrap {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    max-width: 100%;
+}
+
+.message-row--mine .message-bubble-wrap {
+    flex-direction: row-reverse;
+}
+
+.message-actions {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    padding: 2px 4px;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 1px 4px rgba(15, 23, 42, 0.1);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+}
+
+.message-row:hover .message-actions {
+    opacity: 1;
+}
+
+.message-actions button {
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    outline: none;
+}
+
+.message-actions button:hover {
+    background: #f1f5f9;
+    color: #0068ff;
+}
+
+.message-actions button.action-icon--pinned {
+    color: #0068ff;
+}
+
+/* Khung trích dẫn tin nhắn bên trong bong bóng */
+.message-reply-quote {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: 6px 10px;
+    margin-bottom: 6px;
+    border-left: 2px solid #0068ff;
+    border-radius: 6px;
+    background: #f1f5f9;
+}
+
+.message-row--mine .message-reply-quote {
+    background: rgba(255, 255, 255, 0.65);
+}
+
+.message-reply-quote__sender {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0068ff;
+}
+
+.message-reply-quote__text {
+    font-size: 12px;
+    color: #475569;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    max-width: 260px;
+}
+
+/* Thanh hiển thị tin nhắn đang trả lời phía trên ô nhập */
+.reply-preview-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #e2e8f0;
+    border-left: 3px solid #0068ff;
+}
+
+.reply-preview-bar__info {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.reply-preview-bar__title {
+    font-size: 12px;
+    color: #334155;
+}
+
+.reply-preview-bar__text {
+    font-size: 12px;
+    color: #64748b;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.reply-preview-bar__close {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.reply-preview-bar__close:hover {
+    background: #e2e8f0;
+    color: #0f172a;
+}
+
+/* Thanh tin nhắn đã ghim ngay dưới Header */
+.pinned-banner {
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 20px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.pinned-banner__content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pinned-banner__label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0068ff;
+}
+
+.pinned-banner__text {
+    font-size: 13px;
+    color: #334155;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pinned-banner__close {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.pinned-banner__close:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+/* Khối bọc bong bóng + hàng cảm xúc */
+.message-bubble-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 70%;
+}
+
+.message-row--mine .message-bubble-box {
+    align-items: flex-end;
+}
+
+.message-bubble-box .message-bubble {
+    max-width: 100%;
+}
+
+/* Nút & bảng chọn cảm xúc */
+.reaction-picker-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.reaction-picker {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.reaction-picker .reaction-picker__item {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reaction-picker .reaction-picker__item--active {
+    background: #dbeafe;
+}
+
+/* Viên thuốc cảm xúc ôm góc dưới bong bóng */
+.message-reactions {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: -10px;
+    margin-right: 8px;
+    padding: 2px 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    align-self: flex-end;
+}
+
+.message-row--mine .message-reactions {
+    align-self: flex-start;
+    margin-right: 0;
+    margin-left: 8px;
+}
+
+.message-reaction-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    outline: none;
+}
+
+.message-reaction-chip:hover {
+    transform: scale(1.12);
 }

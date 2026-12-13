@@ -2,10 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import MessageInput from './MessageInput'
 import type { ChatMessage, ChatMessageType } from '../messageTypes'
 import { getMessagePreview } from '../messageFormat'
+import type { ReplyPreview } from '../messageFormat'
 import { checkUserOnline } from '../../../services/chatService'
 import MessageList from './MessageList'
 import MessageStatus from './MessageStatus'
 import '../messages.css'
+
+type PinnedMessage = {
+    id: number
+    sender: string
+    text: string
+}
 
 type ChatWindowProps = {
     messages: ChatMessage[]
@@ -40,14 +47,35 @@ function ChatWindow({
     const [searchKeyword, setSearchKeyword] = useState('')
     const [activeMatchIndex, setActiveMatchIndex] = useState(0)
     const [isOnline, setIsOnline] = useState<boolean | null>(null)
+    const [replyTarget, setReplyTarget] = useState<ReplyPreview | null>(null)
+    const [pinnedMessage, setPinnedMessage] = useState<PinnedMessage | null>(null)
+    const [reactions, setReactions] = useState<Record<string, string[]>>({})
 
-    // Khi đổi sang cuộc trò chuyện khác thì đóng thanh tìm kiếm
+    const pinStorageKey = `pinned_${currentUserName}_${conversationType ?? 0}_${conversationName}`
+    const reactionStorageKey = `reactions_${currentUserName}_${conversationType ?? 0}_${conversationName}`
+
+    // Khi đổi sang cuộc trò chuyện khác thì đặt lại tìm kiếm, trả lời và đọc tin đã ghim / cảm xúc
     useEffect(() => {
         setShowSearch(false)
         setSearchKeyword('')
         setActiveMatchIndex(0)
+        setReplyTarget(null)
         prevScrollHeightRef.current = null
-    }, [conversationName])
+
+        try {
+            const saved = localStorage.getItem(pinStorageKey)
+            setPinnedMessage(saved ? (JSON.parse(saved) as PinnedMessage) : null)
+        } catch {
+            setPinnedMessage(null)
+        }
+
+        try {
+            const savedReactions = localStorage.getItem(reactionStorageKey)
+            setReactions(savedReactions ? JSON.parse(savedReactions) : {})
+        } catch {
+            setReactions({})
+        }
+    }, [conversationName, pinStorageKey, reactionStorageKey])
 
     // Kiểm tra trạng thái Online/Offline cho cuộc trò chuyện 1-1
     useEffect(() => {
@@ -124,6 +152,61 @@ function ChatWindow({
         if (!onLoadMore || loadingMore || !historyRef.current) return
         prevScrollHeightRef.current = historyRef.current.scrollHeight
         await onLoadMore()
+    }
+
+    const handleReplyMessage = (message: ChatMessage) => {
+        setReplyTarget({
+            sender: message.name,
+            text: getMessagePreview(message.mes)
+        })
+    }
+
+    const handleTogglePin = (message: ChatMessage) => {
+        if (pinnedMessage?.id === message.id) {
+            setPinnedMessage(null)
+            localStorage.removeItem(pinStorageKey)
+            return
+        }
+
+        const nextPinned: PinnedMessage = {
+            id: message.id,
+            sender: message.name,
+            text: getMessagePreview(message.mes)
+        }
+        setPinnedMessage(nextPinned)
+        localStorage.setItem(pinStorageKey, JSON.stringify(nextPinned))
+    }
+
+    const handleToggleReaction = (messageId: string | number, emoji: string) => {
+        const key = String(messageId)
+        setReactions((prev) => {
+            const current = prev[key] || []
+            const exists = current.includes(emoji)
+            const updatedList = exists
+                ? current.filter((item) => item !== emoji)
+                : [...current, emoji]
+
+            const next = { ...prev }
+            if (updatedList.length === 0) {
+                delete next[key]
+            } else {
+                next[key] = updatedList
+            }
+
+            localStorage.setItem(reactionStorageKey, JSON.stringify(next))
+            return next
+        })
+    }
+
+    const handleUnpin = () => {
+        setPinnedMessage(null)
+        localStorage.removeItem(pinStorageKey)
+    }
+
+    const handleScrollToPinned = () => {
+        if (!pinnedMessage) return
+        const target = document.getElementById(`msg-${pinnedMessage.id}`)
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
 
     const handlePrevMatch = () => {
@@ -267,6 +350,31 @@ function ChatWindow({
                 </div>
             </header>
 
+            {/* Thanh tin nhắn đã ghim ngay dưới Header */}
+            {pinnedMessage && (
+                <div className="pinned-banner">
+                    <button
+                        type="button"
+                        className="pinned-banner__content"
+                        onClick={handleScrollToPinned}
+                        title="Nhấn để đi tới tin nhắn đã ghim"
+                    >
+                        <span className="pinned-banner__label">Tin nhắn đã ghim</span>
+                        <span className="pinned-banner__text">
+                            <strong>{pinnedMessage.sender}:</strong> {pinnedMessage.text}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        className="pinned-banner__close"
+                        onClick={handleUnpin}
+                        title="Bỏ ghim"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+
             {/* Khu vực hiển thị tin nhắn */}
             <div className="chat-window__history" ref={historyRef}>
                 {hasMore && onLoadMore && !loading && (
@@ -289,11 +397,20 @@ function ChatWindow({
                     currentUserName={currentUserName}
                     searchKeyword={keyword}
                     activeMatchId={activeMatchId}
+                    pinnedMessageId={pinnedMessage?.id ?? null}
+                    reactions={reactions}
+                    onReply={handleReplyMessage}
+                    onPin={handleTogglePin}
+                    onToggleReaction={handleToggleReaction}
                 />
             </div>
 
             {/* Khu vực nhập tin nhắn */}
-            <MessageInput onSend={onSendMessage} />
+            <MessageInput
+                onSend={onSendMessage}
+                replyTo={replyTarget}
+                onCancelReply={() => setReplyTarget(null)}
+            />
         </section>
     )
 }

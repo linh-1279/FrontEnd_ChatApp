@@ -8,13 +8,23 @@ type MessageListProps = {
     currentUserName: string
     searchKeyword?: string
     activeMatchId?: number | null
+    pinnedMessageId?: number | null
+    reactions?: Record<string, string[]>
+    onReply?: (message: ChatMessage) => void
+    onPin?: (message: ChatMessage) => void
+    onToggleReaction?: (messageId: string | number, emoji: string) => void
 }
 
 function MessageList({
     messages,
     currentUserName,
     searchKeyword = '',
-    activeMatchId = null
+    activeMatchId = null,
+    pinnedMessageId = null,
+    reactions = {},
+    onReply,
+    onPin,
+    onToggleReaction
 }: MessageListProps) {
     return (
         <div className="message-list">
@@ -28,6 +38,11 @@ function MessageList({
                         currentUserName={currentUserName}
                         searchKeyword={searchKeyword}
                         isSearchActive={message.id === activeMatchId}
+                        isPinned={message.id === pinnedMessageId}
+                        reactions={reactions[String(message.id)] || []}
+                        onReply={onReply}
+                        onPin={onPin}
+                        onToggleReaction={onToggleReaction}
                     />
                 ))
             )}

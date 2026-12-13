@@ -5,11 +5,14 @@ import {
     RICH_TEXT_COLORS,
     STICKER_LIST
 } from '../messageFormat'
+import type { ReplyPreview } from '../messageFormat'
 import { uploadMediaFile } from '../../../services/mediaService'
 import '../messages.css'
 
 type MessageInputProps = {
     onSend: (content: string) => void | Promise<void>
+    replyTo?: ReplyPreview | null
+    onCancelReply?: () => void
 }
 
 // Chuyển màu rgb(...) của trình duyệt sang dạng #rrggbb
@@ -81,7 +84,7 @@ function readEditorText(node: Node): string {
     return result
 }
 
-function MessageInput({ onSend }: MessageInputProps) {
+function MessageInput({ onSend, replyTo = null, onCancelReply }: MessageInputProps) {
     const [hasText, setHasText] = useState(false)
     const [sending, setSending] = useState(false)
     const [uploadError, setUploadError] = useState('')
@@ -99,6 +102,13 @@ function MessageInput({ onSend }: MessageInputProps) {
     const editorRef = useRef<HTMLDivElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [pickKind, setPickKind] = useState<'image' | 'video' | 'file'>('image')
+
+    // Khi bấm "Trả lời" thì tự đưa con trỏ vào ô nhập
+    useEffect(() => {
+        if (replyTo) {
+            editorRef.current?.focus()
+        }
+    }, [replyTo])
 
     // Cập nhật trạng thái nút đang bật dựa trên vị trí con trỏ trong ô nhập
     const syncActiveFormats = () => {
@@ -207,7 +217,7 @@ function MessageInput({ onSend }: MessageInputProps) {
         }
     }
 
-    // Gửi tin nhắn chữ (tự nhận biết có định dạng Rich Text hay chữ thường)
+    // Gửi tin nhắn chữ (kèm định dạng Rich Text hoặc trích dẫn Reply nếu có)
     const handleSendText = async () => {
         const editor = editorRef.current
         if (!editor || sending) return
@@ -225,13 +235,19 @@ function MessageInput({ onSend }: MessageInputProps) {
         setSending(true)
         setUploadError('')
         try {
-            const payload = hasInlineFormat
-                ? encodeFormattedMessage({ kind: 'rich', text: content })
-                : content
+            const payload =
+                hasInlineFormat || replyTo
+                    ? encodeFormattedMessage({
+                          kind: 'rich',
+                          text: content,
+                          ...(replyTo ? { replyTo } : {})
+                      })
+                    : content
 
             await onSend(payload)
             editor.innerHTML = ''
             setHasText(false)
+            onCancelReply?.()
             syncActiveFormats()
         } catch {
             // Giữ lại nội dung nếu gửi thất bại
@@ -264,6 +280,28 @@ function MessageInput({ onSend }: MessageInputProps) {
 
             {uploadError && (
                 <p className="composer-error">{uploadError}</p>
+            )}
+
+            {/* Thanh hiển thị tin nhắn đang trả lời */}
+            {replyTo && (
+                <div className="reply-preview-bar">
+                    <div className="reply-preview-bar__info">
+                        <span className="reply-preview-bar__title">
+                            Đang trả lời <strong>{replyTo.sender}</strong>
+                        </span>
+                        <span className="reply-preview-bar__text">
+                            {replyTo.text}
+                        </span>
+                    </div>
+                    <button
+                        type="button"
+                        className="reply-preview-bar__close"
+                        onClick={onCancelReply}
+                        title="Hủy trả lời"
+                    >
+                        ×
+                    </button>
+                </div>
             )}
 
             {/* Bảng chọn sticker xổ ra phía trên */}
