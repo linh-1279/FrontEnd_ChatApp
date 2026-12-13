@@ -6,6 +6,11 @@ export type RichColorOption = {
     value: string
 }
 
+export type ReplyPreview = {
+    sender: string
+    text: string
+}
+
 // 6 màu chữ cơ bản (có màu Đen mặc định để chuyển lại khi cần)
 export const RICH_TEXT_COLORS: RichColorOption[] = [
     { label: 'Đen (mặc định)', value: '#111827' },
@@ -21,6 +26,7 @@ export type FormattedMessagePayload =
     | {
           kind: 'rich'
           text: string
+          replyTo?: ReplyPreview
       }
     | {
           kind: 'sticker'
@@ -80,9 +86,22 @@ export function parseFormattedMessage(raw: string): FormattedMessagePayload | nu
         }
 
         if (parsed.kind === 'rich' && typeof parsed.text === 'string') {
+            const rawReply = (parsed as { replyTo?: unknown }).replyTo
+            const replyTo =
+                rawReply &&
+                typeof rawReply === 'object' &&
+                typeof (rawReply as ReplyPreview).sender === 'string' &&
+                typeof (rawReply as ReplyPreview).text === 'string'
+                    ? {
+                          sender: (rawReply as ReplyPreview).sender,
+                          text: (rawReply as ReplyPreview).text
+                      }
+                    : undefined
+
             return {
                 kind: 'rich',
-                text: parsed.text
+                text: parsed.text,
+                ...(replyTo ? { replyTo } : {})
             }
         }
 

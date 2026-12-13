@@ -8,13 +8,15 @@ type MessageListProps = {
     currentUserName: string
     searchKeyword?: string
     activeMatchId?: number | null
+    onReply?: (message: ChatMessage) => void
 }
 
 function MessageList({
     messages,
     currentUserName,
     searchKeyword = '',
-    activeMatchId = null
+    activeMatchId = null,
+    onReply
 }: MessageListProps) {
     return (
         <div className="message-list">
@@ -28,6 +30,7 @@ function MessageList({
                         currentUserName={currentUserName}
                         searchKeyword={searchKeyword}
                         isSearchActive={message.id === activeMatchId}
+                        onReply={onReply}
                     />
                 ))
             )}

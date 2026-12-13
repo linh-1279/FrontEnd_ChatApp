@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import MessageInput from './MessageInput'
 import type { ChatMessage, ChatMessageType } from '../messageTypes'
 import { getMessagePreview } from '../messageFormat'
+import type { ReplyPreview } from '../messageFormat'
 import { checkUserOnline } from '../../../services/chatService'
 import MessageList from './MessageList'
 import MessageStatus from './MessageStatus'
@@ -40,12 +41,14 @@ function ChatWindow({
     const [searchKeyword, setSearchKeyword] = useState('')
     const [activeMatchIndex, setActiveMatchIndex] = useState(0)
     const [isOnline, setIsOnline] = useState<boolean | null>(null)
+    const [replyTarget, setReplyTarget] = useState<ReplyPreview | null>(null)
 
-    // Khi đổi sang cuộc trò chuyện khác thì đóng thanh tìm kiếm
+    // Khi đổi sang cuộc trò chuyện khác thì đặt lại thanh tìm kiếm và khung trả lời
     useEffect(() => {
         setShowSearch(false)
         setSearchKeyword('')
         setActiveMatchIndex(0)
+        setReplyTarget(null)
         prevScrollHeightRef.current = null
     }, [conversationName])
 
@@ -124,6 +127,13 @@ function ChatWindow({
         if (!onLoadMore || loadingMore || !historyRef.current) return
         prevScrollHeightRef.current = historyRef.current.scrollHeight
         await onLoadMore()
+    }
+
+    const handleReplyMessage = (message: ChatMessage) => {
+        setReplyTarget({
+            sender: message.name,
+            text: getMessagePreview(message.mes)
+        })
     }
 
     const handlePrevMatch = () => {
@@ -289,11 +299,16 @@ function ChatWindow({
                     currentUserName={currentUserName}
                     searchKeyword={keyword}
                     activeMatchId={activeMatchId}
+                    onReply={handleReplyMessage}
                 />
             </div>
 
             {/* Khu vực nhập tin nhắn */}
-            <MessageInput onSend={onSendMessage} />
+            <MessageInput
+                onSend={onSendMessage}
+                replyTo={replyTarget}
+                onCancelReply={() => setReplyTarget(null)}
+            />
         </section>
     )
 }
