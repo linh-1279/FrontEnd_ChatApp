@@ -8,6 +8,12 @@ import MessageList from './MessageList'
 import MessageStatus from './MessageStatus'
 import '../messages.css'
 
+type PinnedMessage = {
+    id: number
+    sender: string
+    text: string
+}
+
 type ChatWindowProps = {
     messages: ChatMessage[]
     currentUserName: string
@@ -42,15 +48,25 @@ function ChatWindow({
     const [activeMatchIndex, setActiveMatchIndex] = useState(0)
     const [isOnline, setIsOnline] = useState<boolean | null>(null)
     const [replyTarget, setReplyTarget] = useState<ReplyPreview | null>(null)
+    const [pinnedMessage, setPinnedMessage] = useState<PinnedMessage | null>(null)
 
-    // Khi đổi sang cuộc trò chuyện khác thì đặt lại thanh tìm kiếm và khung trả lời
+    const pinStorageKey = `pinned_${currentUserName}_${conversationType ?? 0}_${conversationName}`
+
+    // Khi đổi sang cuộc trò chuyện khác thì đặt lại tìm kiếm, trả lời và đọc tin đã ghim
     useEffect(() => {
         setShowSearch(false)
         setSearchKeyword('')
         setActiveMatchIndex(0)
         setReplyTarget(null)
         prevScrollHeightRef.current = null
-    }, [conversationName])
+
+        try {
+            const saved = localStorage.getItem(pinStorageKey)
+            setPinnedMessage(saved ? (JSON.parse(saved) as PinnedMessage) : null)
+        } catch {
+            setPinnedMessage(null)
+        }
+    }, [conversationName, pinStorageKey])
 
     // Kiểm tra trạng thái Online/Offline cho cuộc trò chuyện 1-1
     useEffect(() => {
@@ -134,6 +150,33 @@ function ChatWindow({
             sender: message.name,
             text: getMessagePreview(message.mes)
         })
+    }
+
+    const handleTogglePin = (message: ChatMessage) => {
+        if (pinnedMessage?.id === message.id) {
+            setPinnedMessage(null)
+            localStorage.removeItem(pinStorageKey)
+            return
+        }
+
+        const nextPinned: PinnedMessage = {
+            id: message.id,
+            sender: message.name,
+            text: getMessagePreview(message.mes)
+        }
+        setPinnedMessage(nextPinned)
+        localStorage.setItem(pinStorageKey, JSON.stringify(nextPinned))
+    }
+
+    const handleUnpin = () => {
+        setPinnedMessage(null)
+        localStorage.removeItem(pinStorageKey)
+    }
+
+    const handleScrollToPinned = () => {
+        if (!pinnedMessage) return
+        const target = document.getElementById(`msg-${pinnedMessage.id}`)
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }
 
     const handlePrevMatch = () => {
@@ -277,6 +320,31 @@ function ChatWindow({
                 </div>
             </header>
 
+            {/* Thanh tin nhắn đã ghim ngay dưới Header */}
+            {pinnedMessage && (
+                <div className="pinned-banner">
+                    <button
+                        type="button"
+                        className="pinned-banner__content"
+                        onClick={handleScrollToPinned}
+                        title="Nhấn để đi tới tin nhắn đã ghim"
+                    >
+                        <span className="pinned-banner__label">Tin nhắn đã ghim</span>
+                        <span className="pinned-banner__text">
+                            <strong>{pinnedMessage.sender}:</strong> {pinnedMessage.text}
+                        </span>
+                    </button>
+                    <button
+                        type="button"
+                        className="pinned-banner__close"
+                        onClick={handleUnpin}
+                        title="Bỏ ghim"
+                    >
+                        ×
+                    </button>
+                </div>
+            )}
+
             {/* Khu vực hiển thị tin nhắn */}
             <div className="chat-window__history" ref={historyRef}>
                 {hasMore && onLoadMore && !loading && (
@@ -299,7 +367,9 @@ function ChatWindow({
                     currentUserName={currentUserName}
                     searchKeyword={keyword}
                     activeMatchId={activeMatchId}
+                    pinnedMessageId={pinnedMessage?.id ?? null}
                     onReply={handleReplyMessage}
+                    onPin={handleTogglePin}
                 />
             </div>
 

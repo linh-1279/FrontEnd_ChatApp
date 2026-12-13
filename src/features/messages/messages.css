@@ -79,6 +79,7 @@
 }
 
 .chat-window {
+    position: relative;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -786,4 +787,72 @@
 .reply-preview-bar__close:hover {
     background: #e2e8f0;
     color: #0f172a;
+}
+
+/* Thanh tin nhắn đã ghim ngay dưới Header */
+.pinned-banner {
+    position: absolute;
+    top: 64px;
+    left: 0;
+    right: 0;
+    z-index: 15;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 20px;
+    background: rgba(255, 255, 255, 0.94);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid #e2e8f0;
+    box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+}
+
+.pinned-banner__content {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    text-align: left;
+    cursor: pointer;
+}
+
+.pinned-banner__label {
+    font-size: 11px;
+    font-weight: 600;
+    color: #0068ff;
+}
+
+.pinned-banner__text {
+    font-size: 13px;
+    color: #334155;
+    width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.pinned-banner__close {
+    width: 24px;
+    height: 24px;
+    border: none;
+    border-radius: 50%;
+    background: transparent;
+    color: #64748b;
+    font-size: 16px;
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.pinned-banner__close:hover {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.message-actions button.action-icon--pinned {
+    color: #0068ff;
 }

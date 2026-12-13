@@ -8,7 +8,9 @@ type MessageListProps = {
     currentUserName: string
     searchKeyword?: string
     activeMatchId?: number | null
+    pinnedMessageId?: number | null
     onReply?: (message: ChatMessage) => void
+    onPin?: (message: ChatMessage) => void
 }
 
 function MessageList({
@@ -16,7 +18,9 @@ function MessageList({
     currentUserName,
     searchKeyword = '',
     activeMatchId = null,
-    onReply
+    pinnedMessageId = null,
+    onReply,
+    onPin
 }: MessageListProps) {
     return (
         <div className="message-list">
@@ -30,7 +34,9 @@ function MessageList({
                         currentUserName={currentUserName}
                         searchKeyword={searchKeyword}
                         isSearchActive={message.id === activeMatchId}
+                        isPinned={message.id === pinnedMessageId}
                         onReply={onReply}
+                        onPin={onPin}
                     />
                 ))
             )}
