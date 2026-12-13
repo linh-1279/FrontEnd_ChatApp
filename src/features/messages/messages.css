@@ -671,10 +671,6 @@
     flex-direction: row-reverse;
 }
 
-.message-bubble-wrap .message-bubble {
-    max-width: 70%;
-}
-
 .message-actions {
     display: inline-flex;
     align-items: center;
@@ -703,10 +699,15 @@
     align-items: center;
     justify-content: center;
     cursor: pointer;
+    outline: none;
 }
 
 .message-actions button:hover {
     background: #f1f5f9;
+    color: #0068ff;
+}
+
+.message-actions button.action-icon--pinned {
     color: #0068ff;
 }
 
@@ -853,6 +854,96 @@
     color: #0f172a;
 }
 
-.message-actions button.action-icon--pinned {
-    color: #0068ff;
+/* Khối bọc bong bóng + hàng cảm xúc */
+.message-bubble-box {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    max-width: 70%;
+}
+
+.message-row--mine .message-bubble-box {
+    align-items: flex-end;
+}
+
+.message-bubble-box .message-bubble {
+    max-width: 100%;
+}
+
+/* Nút & bảng chọn cảm xúc */
+.reaction-picker-wrap {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.reaction-picker {
+    position: absolute;
+    bottom: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    padding: 4px 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+}
+
+.reaction-picker .reaction-picker__item {
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    font-size: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.reaction-picker .reaction-picker__item--active {
+    background: #dbeafe;
+}
+
+/* Viên thuốc cảm xúc ôm góc dưới bong bóng */
+.message-reactions {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    margin-top: -10px;
+    margin-right: 8px;
+    padding: 2px 6px;
+    background: #ffffff;
+    border: 1px solid #e2e8f0;
+    border-radius: 999px;
+    box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+    align-self: flex-end;
+}
+
+.message-row--mine .message-reactions {
+    align-self: flex-start;
+    margin-right: 0;
+    margin-left: 8px;
+}
+
+.message-reaction-chip {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    height: 22px;
+    padding: 0 2px;
+    border: none;
+    background: transparent;
+    font-size: 13px;
+    line-height: 1.2;
+    cursor: pointer;
+    outline: none;
+}
+
+.message-reaction-chip:hover {
+    transform: scale(1.12);
 }

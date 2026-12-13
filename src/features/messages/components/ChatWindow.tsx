@@ -49,10 +49,12 @@ function ChatWindow({
     const [isOnline, setIsOnline] = useState<boolean | null>(null)
     const [replyTarget, setReplyTarget] = useState<ReplyPreview | null>(null)
     const [pinnedMessage, setPinnedMessage] = useState<PinnedMessage | null>(null)
+    const [reactions, setReactions] = useState<Record<string, string[]>>({})
 
     const pinStorageKey = `pinned_${currentUserName}_${conversationType ?? 0}_${conversationName}`
+    const reactionStorageKey = `reactions_${currentUserName}_${conversationType ?? 0}_${conversationName}`
 
-    // Khi đổi sang cuộc trò chuyện khác thì đặt lại tìm kiếm, trả lời và đọc tin đã ghim
+    // Khi đổi sang cuộc trò chuyện khác thì đặt lại tìm kiếm, trả lời và đọc tin đã ghim / cảm xúc
     useEffect(() => {
         setShowSearch(false)
         setSearchKeyword('')
@@ -66,7 +68,14 @@ function ChatWindow({
         } catch {
             setPinnedMessage(null)
         }
-    }, [conversationName, pinStorageKey])
+
+        try {
+            const savedReactions = localStorage.getItem(reactionStorageKey)
+            setReactions(savedReactions ? JSON.parse(savedReactions) : {})
+        } catch {
+            setReactions({})
+        }
+    }, [conversationName, pinStorageKey, reactionStorageKey])
 
     // Kiểm tra trạng thái Online/Offline cho cuộc trò chuyện 1-1
     useEffect(() => {
@@ -166,6 +175,27 @@ function ChatWindow({
         }
         setPinnedMessage(nextPinned)
         localStorage.setItem(pinStorageKey, JSON.stringify(nextPinned))
+    }
+
+    const handleToggleReaction = (messageId: string | number, emoji: string) => {
+        const key = String(messageId)
+        setReactions((prev) => {
+            const current = prev[key] || []
+            const exists = current.includes(emoji)
+            const updatedList = exists
+                ? current.filter((item) => item !== emoji)
+                : [...current, emoji]
+
+            const next = { ...prev }
+            if (updatedList.length === 0) {
+                delete next[key]
+            } else {
+                next[key] = updatedList
+            }
+
+            localStorage.setItem(reactionStorageKey, JSON.stringify(next))
+            return next
+        })
     }
 
     const handleUnpin = () => {
@@ -368,8 +398,10 @@ function ChatWindow({
                     searchKeyword={keyword}
                     activeMatchId={activeMatchId}
                     pinnedMessageId={pinnedMessage?.id ?? null}
+                    reactions={reactions}
                     onReply={handleReplyMessage}
                     onPin={handleTogglePin}
+                    onToggleReaction={handleToggleReaction}
                 />
             </div>
 
