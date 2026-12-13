@@ -26,6 +26,15 @@ const messageSlice = createSlice({
             state.error = null
         },
 
+        // Nối thêm tin nhắn cũ hơn vào đầu danh sách, tránh trùng ID
+        prependMessages: (state, action: PayloadAction<ChatMessage[]>) => {
+            const existingIds = new Set(state.messages.map((m) => m.id))
+            const olderMessages = action.payload.filter(
+                (m) => !existingIds.has(m.id)
+            )
+            state.messages = [...olderMessages, ...state.messages]
+        },
+
         // Thêm tin nhắn mới, tránh thêm trùng ID
         addMessage: (state, action: PayloadAction<ChatMessage>) => {
             const exists = state.messages.some(
@@ -63,6 +72,7 @@ const messageSlice = createSlice({
 
 export const {
     setMessages,
+    prependMessages,
     addMessage,
     setLoading,
     setError,

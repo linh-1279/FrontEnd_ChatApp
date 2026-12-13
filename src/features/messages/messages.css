@@ -147,6 +147,7 @@
     background: transparent;
     font-size: 16px;
     cursor: pointer;
+    outline: none;
 }
 
 .chat-window__actions button:hover,
@@ -154,38 +155,73 @@
     background: #f1f5f9;
 }
 
-/* Thanh tìm kiếm tin nhắn */
+/* Ô tìm kiếm kiểu Zalo nằm gọn trong Header */
 .chat-window__search-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
+    gap: 6px;
+    padding: 4px 10px;
     background: #ffffff;
-    border-bottom: 1px solid #e5e7eb;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.chat-window__search-bar:focus-within {
+    border-color: #0068ff;
+}
+
+.search-bar__icon {
+    color: #64748b;
+    flex-shrink: 0;
 }
 
 .chat-window__search-bar input {
-    flex: 1;
-    padding: 6px 10px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    width: 170px;
+    padding: 3px 4px;
+    border: none;
+    background: transparent;
     font-size: 13px;
+    color: #0f172a;
     outline: none;
 }
 
 .chat-window__search-count {
     font-size: 12px;
     color: #64748b;
+    padding: 0 4px;
+    white-space: nowrap;
 }
 
 .chat-window__search-bar button {
-    padding: 6px 10px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border: none;
     border-radius: 6px;
-    background: #f1f5f9;
-    color: #334155;
-    font-size: 12px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.chat-window__search-bar button.search-bar__close-text {
+    width: auto;
+    padding: 0 6px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.chat-window__search-bar button:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.chat-window__search-bar button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 /* Vùng lịch sử tin nhắn */
@@ -197,7 +233,7 @@
     background: #eef0f4;
 }
 
-/* Khu vực nhập tin nhắn phía dưới (co giãn tự động, không ép 100px) */
+/* Khu vực nhập tin nhắn phía dưới */
 .chat-window__composer {
     flex: 0 0 auto;
     display: flex;
@@ -225,6 +261,7 @@
     color: #475569;
     font-size: 15px;
     cursor: pointer;
+    outline: none;
 }
 
 .chat-window__toolbar button:hover {
@@ -237,23 +274,63 @@
     font-weight: 600;
 }
 
-.toolbar-divider {
-    width: 1px;
-    height: 18px;
-    margin: 0 6px;
-    background: #e2e8f0;
+/* Thanh định dạng Rich Text khi bấm nút A */
+.richtext-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 8px 14px;
+    background: #f8fafc;
+    border-bottom: 1px solid #f1f5f9;
 }
 
-.toolbar-select {
+.richtext-bar button {
     height: 28px;
-    padding: 0 6px;
+    padding: 0 10px;
     border: 1px solid #e2e8f0;
     border-radius: 6px;
     background: #ffffff;
-    color: #475569;
+    color: #334155;
     font-size: 12px;
     cursor: pointer;
     outline: none;
+}
+
+.richtext-bar button.toolbar-btn--active {
+    background: #dbeafe;
+    border-color: #93c5fd;
+    color: #1d4ed8;
+    font-weight: 600;
+}
+
+.richtext-divider {
+    width: 1px;
+    height: 18px;
+    margin: 0 2px;
+    background: #cbd5e1;
+}
+
+.richtext-colors {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 4px;
+}
+
+.richtext-bar .richtext-color {
+    width: 18px;
+    height: 18px;
+    padding: 0;
+    border: 2px solid #ffffff;
+    border-radius: 50%;
+    box-shadow: 0 0 0 1px #cbd5e1;
+    cursor: pointer;
+}
+
+.richtext-bar .richtext-color--active {
+    box-shadow: 0 0 0 2px #0068ff;
+    transform: scale(1.1);
 }
 
 /* Bảng chọn sticker */
@@ -288,19 +365,40 @@
     padding: 8px 16px 12px;
 }
 
-.chat-window__composer textarea {
+/* Ô nhập Rich Text trực quan (contentEditable) */
+.chat-window__editor {
     flex: 1;
     min-width: 0;
-    height: 38px;
+    min-height: 38px;
+    max-height: 110px;
     padding: 8px 4px;
     box-sizing: border-box;
-    border: none;
     outline: none;
-    resize: none;
-    overflow-y: hidden;
+    overflow-y: auto;
     font: inherit;
     font-size: 14px;
+    line-height: 1.45;
     color: #0f172a;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.chat-window__editor:empty::before {
+    content: attr(data-placeholder);
+    color: #94a3b8;
+    pointer-events: none;
+}
+
+.chat-window__editor font[size="3"] {
+    font-size: 14px;
+}
+
+.chat-window__editor font[size="4"] {
+    font-size: 18px;
+}
+
+.chat-window__editor font[size="5"] {
+    font-size: 22px;
 }
 
 .chat-window__send-button {
@@ -367,40 +465,6 @@
     margin: 0;
     font-size: 14px;
     color: #64748b;
-}
-
-.chat-window__actions button,
-.chat-window__toolbar button {
-    outline: none;
-}
-
-/* Thanh định dạng Rich Text khi bấm nút A */
-.richtext-bar {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    padding: 8px 14px;
-    background: #f8fafc;
-    border-bottom: 1px solid #f1f5f9;
-}
-
-.richtext-bar button {
-    height: 28px;
-    padding: 0 10px;
-    border: 1px solid #e2e8f0;
-    border-radius: 6px;
-    background: #ffffff;
-    color: #334155;
-    font-size: 12px;
-    cursor: pointer;
-    outline: none;
-}
-
-.richtext-bar button.toolbar-btn--active {
-    background: #dbeafe;
-    border-color: #93c5fd;
-    color: #1d4ed8;
-    font-weight: 600;
 }
 
 /* Link bấm được trong tin nhắn */
@@ -528,4 +592,71 @@
 
 .image-preview-close:hover {
     background: rgba(255, 255, 255, 0.35);
+}
+
+/* Bôi vàng từ khóa và viền nổi bật tin nhắn đang chọn khi tìm kiếm */
+.search-highlight {
+    background: #fef08a;
+    color: #0f172a;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+
+.message-row--search-active .message-bubble {
+    outline: 2px solid #0068ff;
+}
+
+/* Nút tải thêm tin nhắn cũ hơn */
+.load-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+}
+
+.load-more-btn {
+    padding: 6px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.load-more-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}
+
+/* Chấm trạng thái Online / Offline trên Header chat 1-1 */
+.chat-window__avatar {
+    position: relative;
+}
+
+.online-dot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+}
+
+.online-dot--active {
+    background: #22c55e;
+}
+
+.online-dot--offline {
+    background: #94a3b8;
+}
+
+.chat-window__user-info span.status-text--online {
+    color: #16a34a;
+    font-weight: 500;
 }

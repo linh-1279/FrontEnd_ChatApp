@@ -213,6 +213,37 @@ export async function checkUserExist(user: string): Promise<boolean> {
     }
 }
 
+// Kiểm tra người dùng có đang trực tuyến hay không (chat 1-1)
+export async function checkUserOnline(user: string): Promise<boolean> {
+    try {
+        const response = await sendWebSocketEvent(
+            'CHECK_USER_ONLINE',
+            { user },
+            4000
+        )
+
+        if (response.status !== 'success') {
+            return false
+        }
+
+        if (typeof response.data === 'boolean') {
+            return response.data
+        }
+
+        if (
+            response.data &&
+            typeof response.data === 'object' &&
+            'status' in response.data
+        ) {
+            return Boolean((response.data as { status: unknown }).status)
+        }
+
+        return false
+    } catch {
+        return false
+    }
+}
+
 // Tạo nhóm chat mới trên server
 export async function createRoom(name: string): Promise<void> {
     const response = await sendWebSocketEvent('CREATE_ROOM', { name })

@@ -6,11 +6,15 @@ import '../messages.css'
 type MessageListProps = {
     messages: ChatMessage[]
     currentUserName: string
+    searchKeyword?: string
+    activeMatchId?: number | null
 }
 
 function MessageList({
     messages,
-    currentUserName
+    currentUserName,
+    searchKeyword = '',
+    activeMatchId = null
 }: MessageListProps) {
     return (
         <div className="message-list">
@@ -22,6 +26,8 @@ function MessageList({
                         key={message.id}
                         message={message}
                         currentUserName={currentUserName}
+                        searchKeyword={searchKeyword}
+                        isSearchActive={message.id === activeMatchId}
                     />
                 ))
             )}

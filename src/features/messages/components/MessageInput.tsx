@@ -1,7 +1,10 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
-import { encodeFormattedMessage, STICKER_LIST } from '../messageFormat'
-import type { FontSizeOption, TextCase } from '../messageFormat'
+import {
+    encodeFormattedMessage,
+    RICH_TEXT_COLORS,
+    STICKER_LIST
+} from '../messageFormat'
 import { uploadMediaFile } from '../../../services/mediaService'
 import '../messages.css'
 
@@ -9,24 +12,147 @@ type MessageInputProps = {
     onSend: (content: string) => void | Promise<void>
 }
 
+// Chuyển màu rgb(...) của trình duyệt sang dạng #rrggbb
+function toHexColor(raw: string): string | null {
+    const value = raw.trim().toLowerCase()
+    if (!value) return null
+
+    if (value.startsWith('#') && value.length === 7) {
+        return value
+    }
+
+    const match = value.match(/^rgba?\((\d+),\s*(\d+),\s*(\d+)/)
+    if (!match) return null
+
+    const toHex = (num: string) => Number(num).toString(16).padStart(2, '0')
+    return `#${toHex(match[1])}${toHex(match[2])}${toHex(match[3])}`
+}
+
+// Đọc nội dung từ vùng contentEditable thành chuỗi có thẻ định dạng
+function readEditorText(node: Node): string {
+    if (node.nodeType === Node.TEXT_NODE) {
+        return node.textContent ?? ''
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+        return ''
+    }
+
+    const el = node as HTMLElement
+    const tag = el.tagName
+
+    if (tag === 'BR') {
+        return '\n'
+    }
+
+    let inner = ''
+    el.childNodes.forEach((child) => {
+        inner += readEditorText(child)
+    })
+
+    if ((tag === 'DIV' || tag === 'P') && inner) {
+        return `${inner}\n`
+    }
+
+    if (tag === 'B' || tag === 'STRONG') {
+        return inner ? `**${inner}**` : ''
+    }
+
+    if (tag === 'I' || tag === 'EM') {
+        return inner ? `*${inner}*` : ''
+    }
+
+    if (tag === 'U') {
+        return inner ? `__${inner}__` : ''
+    }
+
+    let result = inner
+
+    const sizeAttr = el.getAttribute('size')
+    if (sizeAttr === '4') result = `[size=18]${result}[/size]`
+    else if (sizeAttr === '5') result = `[size=22]${result}[/size]`
+
+    const rawColor = el.getAttribute('color') || el.style.color
+    const hexColor = rawColor ? toHexColor(rawColor) : null
+    if (hexColor && result) {
+        result = `[color=${hexColor}]${result}[/color]`
+    }
+
+    return result
+}
+
 function MessageInput({ onSend }: MessageInputProps) {
-    const [message, setMessage] = useState('')
+    const [hasText, setHasText] = useState(false)
     const [sending, setSending] = useState(false)
     const [uploadError, setUploadError] = useState('')
 
-    // Trạng thái Rich Text
-    const [textCase, setTextCase] = useState<TextCase>('normal')
-    const [fontSize, setFontSize] = useState<FontSizeOption>(14)
+    // Trạng thái sáng nút định dạng tại vị trí con trỏ / vùng bôi đen
+    const [activeBold, setActiveBold] = useState(false)
+    const [activeItalic, setActiveItalic] = useState(false)
+    const [activeUnderline, setActiveUnderline] = useState(false)
+    const [activeSize, setActiveSize] = useState<'3' | '4' | '5'>('3')
+    const [activeColor, setActiveColor] = useState('#111827')
 
     // Chỉ mở 1 bảng phụ tại một thời điểm: bảng Sticker hoặc bảng Rich Text
     const [openPanel, setOpenPanel] = useState<'none' | 'sticker' | 'richtext'>('none')
 
-    // Dùng để mở cửa sổ chọn file Ảnh, Video hoặc Tài liệu từ máy tính
+    const editorRef = useRef<HTMLDivElement>(null)
     const fileInputRef = useRef<HTMLInputElement>(null)
     const [pickKind, setPickKind] = useState<'image' | 'video' | 'file'>('image')
 
+    // Cập nhật trạng thái nút đang bật dựa trên vị trí con trỏ trong ô nhập
+    const syncActiveFormats = () => {
+        const editor = editorRef.current
+        const sel = window.getSelection()
+        if (!editor || !sel || !sel.anchorNode || !editor.contains(sel.anchorNode)) {
+            return
+        }
+
+        setActiveBold(document.queryCommandState('bold'))
+        setActiveItalic(document.queryCommandState('italic'))
+        setActiveUnderline(document.queryCommandState('underline'))
+
+        const currentSize = document.queryCommandValue('fontSize')
+        if (currentSize === '4' || currentSize === '5') {
+            setActiveSize(currentSize)
+        } else {
+            setActiveSize('3')
+        }
+
+        const rawColor = document.queryCommandValue('foreColor')
+        const hex = rawColor ? toHexColor(rawColor) : null
+        setActiveColor(hex ?? '#111827')
+    }
+
+    useEffect(() => {
+        document.addEventListener('selectionchange', syncActiveFormats)
+        return () => document.removeEventListener('selectionchange', syncActiveFormats)
+    }, [])
+
     const togglePanel = (target: 'sticker' | 'richtext') => {
         setOpenPanel((prev) => (prev === target ? 'none' : target))
+    }
+
+    // Áp dụng định dạng cho phần chữ đang bôi đen (hoặc từ vị trí con trỏ trở đi)
+    const applyFormat = (command: string, value?: string) => {
+        const editor = editorRef.current
+        if (!editor || sending) return
+
+        editor.focus()
+        document.execCommand('styleWithCSS', false, 'false')
+        document.execCommand(command, false, value)
+        setHasText(Boolean(editor.innerText.trim()))
+        syncActiveFormats()
+    }
+
+    // Xóa toàn bộ định dạng của đoạn chữ đang bôi đen
+    const clearFormat = () => {
+        const editor = editorRef.current
+        if (!editor || sending) return
+
+        editor.focus()
+        document.execCommand('removeFormat', false)
+        syncActiveFormats()
     }
 
     // Mở cửa sổ chọn file đúng loại (ảnh, video hoặc file bất kỳ)
@@ -81,26 +207,32 @@ function MessageInput({ onSend }: MessageInputProps) {
         }
     }
 
-    // Gửi tin nhắn chữ (có hoặc không có định dạng Rich Text)
+    // Gửi tin nhắn chữ (tự nhận biết có định dạng Rich Text hay chữ thường)
     const handleSendText = async () => {
-        const content = message.trim()
-        if (!content || sending) return
+        const editor = editorRef.current
+        if (!editor || sending) return
+
+        const content = readEditorText(editor).trim()
+        if (!content) return
+
+        const hasInlineFormat =
+            content.includes('**') ||
+            content.includes('__') ||
+            content.includes('[color=') ||
+            content.includes('[size=') ||
+            /\*[^\s*][^*]*?\*/.test(content)
 
         setSending(true)
         setUploadError('')
         try {
-            const payload =
-                textCase === 'normal' && fontSize === 14
-                    ? content
-                    : encodeFormattedMessage({
-                          kind: 'rich',
-                          text: content,
-                          textCase,
-                          fontSize
-                      })
+            const payload = hasInlineFormat
+                ? encodeFormattedMessage({ kind: 'rich', text: content })
+                : content
 
             await onSend(payload)
-            setMessage('')
+            editor.innerHTML = ''
+            setHasText(false)
+            syncActiveFormats()
         } catch {
             // Giữ lại nội dung nếu gửi thất bại
         } finally {
@@ -121,23 +253,8 @@ function MessageInput({ onSend }: MessageInputProps) {
         }
     }
 
-    // Kiểm tra xem có đang bật định dạng chữ nào không để sáng nhẹ nút A
-    const hasRichFormat = textCase !== 'normal' || fontSize !== 14
-
-    // Xem trước in hoa/in thường và cỡ chữ ngay trong ô nhập
-    const inputStyle = {
-        textTransform:
-            textCase === 'upper'
-                ? ('uppercase' as const)
-                : textCase === 'lower'
-                  ? ('lowercase' as const)
-                  : ('none' as const),
-        fontSize: `${fontSize}px`
-    }
-
     return (
         <div className="chat-window__composer">
-            {/* Input ẩn để mở hộp thoại chọn file trên máy tính */}
             <input
                 ref={fileInputRef}
                 type="file"
@@ -145,7 +262,6 @@ function MessageInput({ onSend }: MessageInputProps) {
                 onChange={handleSelectFile}
             />
 
-            {/* Báo lỗi nếu file quá dung lượng hoặc tải lên thất bại */}
             {uploadError && (
                 <p className="composer-error">{uploadError}</p>
             )}
@@ -167,46 +283,107 @@ function MessageInput({ onSend }: MessageInputProps) {
                 </div>
             )}
 
-            {/* Thanh định dạng Rich Text (chỉ hiện khi bấm nút A) */}
+            {/* Thanh định dạng Rich Text kiểu Zalo (chỉ hiện khi bấm nút A) */}
             {openPanel === 'richtext' && (
                 <div className="richtext-bar">
                     <button
                         type="button"
-                        className={textCase === 'upper' ? 'toolbar-btn--active' : ''}
-                        onClick={() =>
-                            setTextCase((prev) => (prev === 'upper' ? 'normal' : 'upper'))
-                        }
+                        className={activeBold ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('bold')}
+                        title="In đậm"
                     >
-                        In hoa (AA)
+                        <strong>B</strong>
                     </button>
 
                     <button
                         type="button"
-                        className={textCase === 'lower' ? 'toolbar-btn--active' : ''}
-                        onClick={() =>
-                            setTextCase((prev) => (prev === 'lower' ? 'normal' : 'lower'))
-                        }
+                        className={activeItalic ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('italic')}
+                        title="In nghiêng"
                     >
-                        In thường (aa)
+                        <em>I</em>
                     </button>
 
-                    <select
-                        className="toolbar-select"
-                        value={fontSize}
-                        onChange={(e) =>
-                            setFontSize(Number(e.target.value) as FontSizeOption)
-                        }
+                    <button
+                        type="button"
+                        className={activeUnderline ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('underline')}
+                        title="Gạch chân"
                     >
-                        <option value={14}>Cỡ chữ 14px</option>
-                        <option value={18}>Cỡ chữ 18px</option>
-                        <option value={22}>Cỡ chữ 22px</option>
-                    </select>
+                        <u>U</u>
+                    </button>
+
+                    <span className="richtext-divider" />
+
+                    {/* 3 nút cỡ chữ chỉ áp dụng cho vùng bôi đen */}
+                    <button
+                        type="button"
+                        className={activeSize === '3' ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('fontSize', '3')}
+                        title="Cỡ chữ nhỏ (14px)"
+                    >
+                        14px
+                    </button>
+
+                    <button
+                        type="button"
+                        className={activeSize === '4' ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('fontSize', '4')}
+                        title="Cỡ chữ vừa (18px)"
+                    >
+                        18px
+                    </button>
+
+                    <button
+                        type="button"
+                        className={activeSize === '5' ? 'toolbar-btn--active' : ''}
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={() => applyFormat('fontSize', '5')}
+                        title="Cỡ chữ lớn (22px)"
+                    >
+                        22px
+                    </button>
+
+                    <span className="richtext-divider" />
+
+                    {/* 6 màu chữ cơ bản (có màu Đen mặc định) */}
+                    <div className="richtext-colors">
+                        {RICH_TEXT_COLORS.map((item) => (
+                            <button
+                                key={item.value}
+                                type="button"
+                                className={`richtext-color ${
+                                    activeColor === item.value ? 'richtext-color--active' : ''
+                                }`}
+                                style={{ backgroundColor: item.value }}
+                                onMouseDown={(e) => e.preventDefault()}
+                                onClick={() => applyFormat('foreColor', item.value)}
+                                title={item.label}
+                            />
+                        ))}
+                    </div>
+
+                    <button
+                        type="button"
+                        onMouseDown={(e) => e.preventDefault()}
+                        onClick={clearFormat}
+                        title="Xóa định dạng"
+                    >
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                            <path d="M20 20H7L3 16c-.8-.8-.8-2 0-2.8L13.4 2.8c.8-.8 2-.8 2.8 0L21.2 7.8c.8.8.8 2 0 2.8L12 20" />
+                            <path d="M7 11l6 6" />
+                        </svg>
+                    </button>
                 </div>
             )}
 
             {/* Thanh công cụ gọn kiểu Zalo */}
             <div className="chat-window__toolbar">
-                {/* Nút chọn Sticker */}
                 <button
                     type="button"
                     className={openPanel === 'sticker' ? 'toolbar-btn--active' : ''}
@@ -221,7 +398,6 @@ function MessageInput({ onSend }: MessageInputProps) {
                     </svg>
                 </button>
 
-                {/* Nút gửi Hình ảnh */}
                 <button
                     type="button"
                     onClick={() => handleOpenFilePicker('image')}
@@ -235,7 +411,6 @@ function MessageInput({ onSend }: MessageInputProps) {
                     </svg>
                 </button>
 
-                {/* Nút gửi Video */}
                 <button
                     type="button"
                     onClick={() => handleOpenFilePicker('video')}
@@ -248,7 +423,6 @@ function MessageInput({ onSend }: MessageInputProps) {
                     </svg>
                 </button>
 
-                {/* Nút đính kèm File */}
                 <button
                     type="button"
                     onClick={() => handleOpenFilePicker('file')}
@@ -260,14 +434,9 @@ function MessageInput({ onSend }: MessageInputProps) {
                     </svg>
                 </button>
 
-                {/* Nút Rich Text */}
                 <button
                     type="button"
-                    className={
-                        openPanel === 'richtext' || hasRichFormat
-                            ? 'toolbar-btn--active'
-                            : ''
-                    }
+                    className={openPanel === 'richtext' ? 'toolbar-btn--active' : ''}
                     onClick={() => togglePanel('richtext')}
                     title="Định dạng chữ (Rich Text)"
                 >
@@ -275,15 +444,21 @@ function MessageInput({ onSend }: MessageInputProps) {
                 </button>
             </div>
 
-            {/* Ô nhập nội dung và nút Gửi */}
+            {/* Ô nhập nội dung trực quan (WYSIWYG) và nút Gửi */}
             <div className="chat-window__input-row">
-                <textarea
-                    placeholder="Nhập tin nhắn..."
-                    rows={1}
-                    style={inputStyle}
-                    value={message}
-                    onChange={(event) => setMessage(event.target.value)}
-                    disabled={sending}
+                <div
+                    ref={editorRef}
+                    className="chat-window__editor"
+                    contentEditable={!sending}
+                    suppressContentEditableWarning
+                    spellCheck={false}
+                    data-placeholder="Nhập tin nhắn..."
+                    onInput={() => {
+                        setHasText(Boolean(editorRef.current?.innerText.trim()))
+                        syncActiveFormats()
+                    }}
+                    onKeyUp={syncActiveFormats}
+                    onMouseUp={syncActiveFormats}
                     onKeyDown={(event) => {
                         if (event.key === 'Enter' && !event.shiftKey) {
                             event.preventDefault()
@@ -296,7 +471,7 @@ function MessageInput({ onSend }: MessageInputProps) {
                     type="button"
                     className="chat-window__send-button"
                     onClick={handleSendText}
-                    disabled={sending || !message.trim()}
+                    disabled={sending || !hasText}
                 >
                     {sending ? 'Đang gửi...' : 'Gửi'}
                 </button>
