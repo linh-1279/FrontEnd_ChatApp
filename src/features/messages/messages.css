@@ -605,3 +605,30 @@
 .message-row--search-active .message-bubble {
     outline: 2px solid #0068ff;
 }
+
+/* Nút tải thêm tin nhắn cũ hơn */
+.load-more-wrap {
+    display: flex;
+    justify-content: center;
+    margin-bottom: 14px;
+}
+
+.load-more-btn {
+    padding: 6px 14px;
+    border: 1px solid #cbd5e1;
+    border-radius: 16px;
+    background: #ffffff;
+    color: #334155;
+    font-size: 12px;
+    cursor: pointer;
+}
+
+.load-more-btn:hover:not(:disabled) {
+    background: #f8fafc;
+    border-color: #94a3b8;
+}
+
+.load-more-btn:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

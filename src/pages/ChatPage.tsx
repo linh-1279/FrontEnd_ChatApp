@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
 import ChatWindow from '../features/messages/components/ChatWindow'
@@ -10,6 +10,7 @@ import { getMessagePreview } from '../features/messages/messageFormat'
 import { useAppDispatch, useAppSelector } from '../app/hooks'
 import {
     addMessage,
+    prependMessages,
     setMessages,
     setLoading,
     setError,
@@ -111,6 +112,11 @@ function ChatPage() {
         mes: string
     } | null>(null)
 
+    // Trạng thái phân trang để xem tin nhắn cũ hơn (page > 1)
+    const [page, setPage] = useState(1)
+    const [hasMore, setHasMore] = useState(false)
+    const [loadingMore, setLoadingMore] = useState(false)
+
     // Nếu chưa đăng nhập thì chuyển về trang đăng nhập
     useEffect(() => {
         if (!loggedIn || !currentUserName) {
@@ -172,6 +178,8 @@ function ChatPage() {
                 if (cancelled) return
 
                 dispatch(setMessages(history))
+                setPage(1)
+                setHasMore(history.length >= 50)
 
                 // Cập nhật tin nhắn cuối lên danh sách bên trái nếu đã có lịch sử
                 if (history.length > 0 && selectedConversationRef.current) {
@@ -480,6 +488,28 @@ function ChatPage() {
         }
     }
 
+    // Tải thêm tin nhắn cũ hơn khi người dùng bấm nút ở đầu khung chat
+    const handleLoadMoreMessages = async () => {
+        if (!selectedConversationName || loadingMore || !hasMore) return
+
+        const nextPage = page + 1
+        setLoadingMore(true)
+        try {
+            const olderHistory = await getChatMessages(
+                selectedConversationName,
+                selectedConversationType,
+                nextPage
+            )
+            dispatch(prependMessages(olderHistory))
+            setPage(nextPage)
+            setHasMore(olderHistory.length >= 50)
+        } catch {
+            // Bỏ qua nếu tải trang cũ thất bại
+        } finally {
+            setLoadingMore(false)
+        }
+    }
+
     return (
         <main className="chat-layout">
             {/* Sidebar: danh sách cuộc trò chuyện */}
@@ -509,6 +539,9 @@ function ChatPage() {
                     onSendMessage={handleSendMessage}
                     loading={messagesLoading}
                     error={messagesError}
+                    hasMore={hasMore}
+                    loadingMore={loadingMore}
+                    onLoadMore={handleLoadMoreMessages}
                 />
             ) : (
                 <section className="chat-layout__empty">

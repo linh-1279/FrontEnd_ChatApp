@@ -15,6 +15,9 @@ type ChatWindowProps = {
     onSendMessage: (content: string) => void | Promise<void>
     loading: boolean
     error: string | null
+    hasMore?: boolean
+    loadingMore?: boolean
+    onLoadMore?: () => void | Promise<void>
 }
 
 function ChatWindow({
@@ -25,9 +28,13 @@ function ChatWindow({
     members,
     onSendMessage,
     loading,
-    error
+    error,
+    hasMore = false,
+    loadingMore = false,
+    onLoadMore
 }: ChatWindowProps) {
     const historyRef = useRef<HTMLDivElement>(null)
+    const prevScrollHeightRef = useRef<number | null>(null)
     const [showSearch, setShowSearch] = useState(false)
     const [searchKeyword, setSearchKeyword] = useState('')
     const [activeMatchIndex, setActiveMatchIndex] = useState(0)
@@ -37,6 +44,7 @@ function ChatWindow({
         setShowSearch(false)
         setSearchKeyword('')
         setActiveMatchIndex(0)
+        prevScrollHeightRef.current = null
     }, [conversationName])
 
     // Tìm danh sách ID các tin nhắn khớp từ khóa (giữ nguyên toàn bộ mạch chat)
@@ -69,12 +77,25 @@ function ChatWindow({
         target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     }, [activeMatchId])
 
-    // Tự động cuộn xuống tin nhắn mới nhất khi không đang tìm kiếm
+    // Giữ nguyên vị trí khi tải tin cũ, còn bình thường thì cuộn xuống tin mới nhất
     useEffect(() => {
-        if (!lowerKeyword && historyRef.current) {
-            historyRef.current.scrollTop = historyRef.current.scrollHeight
+        const container = historyRef.current
+        if (!container || lowerKeyword) return
+
+        if (prevScrollHeightRef.current !== null) {
+            container.scrollTop =
+                container.scrollHeight - prevScrollHeightRef.current
+            prevScrollHeightRef.current = null
+        } else {
+            container.scrollTop = container.scrollHeight
         }
     }, [messages, lowerKeyword])
+
+    const handleLoadMoreClick = async () => {
+        if (!onLoadMore || loadingMore || !historyRef.current) return
+        prevScrollHeightRef.current = historyRef.current.scrollHeight
+        await onLoadMore()
+    }
 
     const handlePrevMatch = () => {
         if (matchedIds.length === 0) return
@@ -197,6 +218,19 @@ function ChatWindow({
 
             {/* Khu vực hiển thị tin nhắn */}
             <div className="chat-window__history" ref={historyRef}>
+                {hasMore && onLoadMore && !loading && (
+                    <div className="load-more-wrap">
+                        <button
+                            type="button"
+                            className="load-more-btn"
+                            onClick={handleLoadMoreClick}
+                            disabled={loadingMore}
+                        >
+                            {loadingMore ? 'Đang tải...' : 'Xem tin nhắn cũ hơn'}
+                        </button>
+                    </div>
+                )}
+
                 <MessageStatus loading={loading} error={error} />
 
                 <MessageList
