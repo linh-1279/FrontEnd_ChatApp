@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import MessageInput from './MessageInput'
 import type { ChatMessage, ChatMessageType } from '../messageTypes'
 import { getMessagePreview } from '../messageFormat'
+import { checkUserOnline } from '../../../services/chatService'
 import MessageList from './MessageList'
 import MessageStatus from './MessageStatus'
 import '../messages.css'
@@ -38,6 +39,7 @@ function ChatWindow({
     const [showSearch, setShowSearch] = useState(false)
     const [searchKeyword, setSearchKeyword] = useState('')
     const [activeMatchIndex, setActiveMatchIndex] = useState(0)
+    const [isOnline, setIsOnline] = useState<boolean | null>(null)
 
     // Khi đổi sang cuộc trò chuyện khác thì đóng thanh tìm kiếm
     useEffect(() => {
@@ -46,6 +48,33 @@ function ChatWindow({
         setActiveMatchIndex(0)
         prevScrollHeightRef.current = null
     }, [conversationName])
+
+    // Kiểm tra trạng thái Online/Offline cho cuộc trò chuyện 1-1
+    useEffect(() => {
+        if (conversationType !== 0 || !conversationName) {
+            setIsOnline(null)
+            return
+        }
+
+        let cancelled = false
+
+        const fetchOnlineStatus = async () => {
+            const online = await checkUserOnline(conversationName)
+            if (!cancelled) {
+                setIsOnline(online)
+            }
+        }
+
+        setIsOnline(null)
+        fetchOnlineStatus()
+
+        const timer = setInterval(fetchOnlineStatus, 30000)
+
+        return () => {
+            cancelled = true
+            clearInterval(timer)
+        }
+    }, [conversationName, conversationType])
 
     // Tìm danh sách ID các tin nhắn khớp từ khóa (giữ nguyên toàn bộ mạch chat)
     const keyword = searchKeyword.trim()
@@ -111,14 +140,18 @@ function ChatWindow({
         )
     }
 
-    // Hiển thị tiêu đề phụ phù hợp với chat cá nhân hay nhóm chat
+    // Hiển thị tiêu đề phụ phù hợp với chat cá nhân (Online/Offline) hay nhóm chat
     const conversationSubtitle =
         conversationType === 1
             ? members && members.length > 0
                 ? `Nhóm chat • ${members.length + 1} thành viên`
                 : 'Nhóm chat'
             : conversationType === 0
-              ? 'Cuộc trò chuyện cá nhân'
+              ? isOnline === true
+                  ? 'Đang hoạt động'
+                  : isOnline === false
+                    ? 'Ngoại tuyến'
+                    : 'Cuộc trò chuyện cá nhân'
               : 'Cuộc trò chuyện'
 
     return (
@@ -130,11 +163,29 @@ function ChatWindow({
                         {conversationType === 1
                             ? '👥'
                             : conversationName.charAt(0).toUpperCase()}
+
+                        {conversationType === 0 && isOnline !== null && (
+                            <span
+                                className={`online-dot ${
+                                    isOnline
+                                        ? 'online-dot--active'
+                                        : 'online-dot--offline'
+                                }`}
+                            />
+                        )}
                     </div>
 
                     <div className="chat-window__user-info">
                         <h2>{conversationName}</h2>
-                        <span>{conversationSubtitle}</span>
+                        <span
+                            className={
+                                conversationType === 0 && isOnline === true
+                                    ? 'status-text--online'
+                                    : ''
+                            }
+                        >
+                            {conversationSubtitle}
+                        </span>
                     </div>
                 </div>
 

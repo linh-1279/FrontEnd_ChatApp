@@ -632,3 +632,31 @@
     opacity: 0.6;
     cursor: not-allowed;
 }
+
+/* Chấm trạng thái Online / Offline trên Header chat 1-1 */
+.chat-window__avatar {
+    position: relative;
+}
+
+.online-dot {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    border: 2px solid #ffffff;
+}
+
+.online-dot--active {
+    background: #22c55e;
+}
+
+.online-dot--offline {
+    background: #94a3b8;
+}
+
+.chat-window__user-info span.status-text--online {
+    color: #16a34a;
+    font-weight: 500;
+}
