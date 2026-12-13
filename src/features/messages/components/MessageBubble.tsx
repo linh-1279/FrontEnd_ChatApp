@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
+import type { ReactNode } from 'react'
 import type { ChatMessage } from '../messageTypes'
 import { parseFormattedMessage } from '../messageFormat'
 import '../messages.css'
@@ -9,7 +10,7 @@ type MessageBubbleProps = {
 }
 
 // Tự động biến các đường dẫn http/https trong nội dung thành link bấm được
-function renderTextWithLinks(text: string) {
+function renderTextWithLinks(text: string): ReactNode[] {
     const parts = text.split(/(https?:\/\/[^\s]+)/g)
 
     return parts.map((part, index) => {
@@ -27,8 +28,70 @@ function renderTextWithLinks(text: string) {
             )
         }
 
-        return part
+        return <Fragment key={index}>{part}</Fragment>
     })
+}
+
+// Hiển thị từng đoạn chữ có định dạng **đậm**, *nghiêng*, __gạch chân__, [size=...], [color=...]
+function renderFormattedText(text: string): ReactNode[] {
+    const pattern =
+        /(\[color=#[0-9a-fA-F]{6}\][\s\S]*?\[\/color\]|\[size=(?:14|18|22)\][\s\S]*?\[\/size\]|\*\*[\s\S]*?\*\*|__[\s\S]*?__|\*[^\s*][^*]*?\*)/g
+
+    const result: ReactNode[] = []
+    let lastIndex = 0
+    let match: RegExpExecArray | null
+
+    while ((match = pattern.exec(text)) !== null) {
+        if (match.index > lastIndex) {
+            result.push(...renderTextWithLinks(text.slice(lastIndex, match.index)))
+        }
+
+        const token = match[0]
+
+        if (token.startsWith('[color=')) {
+            const color = token.slice(7, 14)
+            const inner = token.slice(15, -8)
+            result.push(
+                <span key={match.index} style={{ color }}>
+                    {renderFormattedText(inner)}
+                </span>
+            )
+        } else if (token.startsWith('[size=')) {
+            const size = token.slice(6, 8)
+            const inner = token.slice(9, -7)
+            result.push(
+                <span key={match.index} style={{ fontSize: `${size}px` }}>
+                    {renderFormattedText(inner)}
+                </span>
+            )
+        } else if (token.startsWith('**') && token.endsWith('**')) {
+            result.push(
+                <strong key={match.index}>
+                    {renderFormattedText(token.slice(2, -2))}
+                </strong>
+            )
+        } else if (token.startsWith('__') && token.endsWith('__')) {
+            result.push(
+                <u key={match.index}>
+                    {renderFormattedText(token.slice(2, -2))}
+                </u>
+            )
+        } else if (token.startsWith('*') && token.endsWith('*')) {
+            result.push(
+                <em key={match.index}>
+                    {renderFormattedText(token.slice(1, -1))}
+                </em>
+            )
+        }
+
+        lastIndex = pattern.lastIndex
+    }
+
+    if (lastIndex < text.length) {
+        result.push(...renderTextWithLinks(text.slice(lastIndex)))
+    }
+
+    return result
 }
 
 function MessageBubble({
@@ -39,13 +102,6 @@ function MessageBubble({
 
     const isMine = message.name === currentUserName
     const formatted = parseFormattedMessage(message.mes)
-
-    const getTextTransform = () => {
-        if (!formatted || formatted.kind !== 'rich') return 'none'
-        if (formatted.textCase === 'upper') return 'uppercase'
-        if (formatted.textCase === 'lower') return 'lowercase'
-        return 'none'
-    }
 
     // Tạo link ép tải xuống cho file ảnh/pdf/video trên Cloudinary (file .docx/.zip mặc định tự tải)
     const getDownloadUrl = (url: string) =>
@@ -64,14 +120,8 @@ function MessageBubble({
             <div className="message-bubble">
                 {/* Tin nhắn Rich Text */}
                 {formatted?.kind === 'rich' && (
-                    <p
-                        className="message-content"
-                        style={{
-                            textTransform: getTextTransform(),
-                            fontSize: `${formatted.fontSize}px`
-                        }}
-                    >
-                        {renderTextWithLinks(formatted.text)}
+                    <p className="message-content">
+                        {renderFormattedText(formatted.text)}
                     </p>
                 )}
 

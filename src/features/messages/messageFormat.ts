@@ -1,16 +1,26 @@
 // Tiền tố dùng để nhận biết tin nhắn có định dạng đặc biệt do Frontend đóng gói
 const FORMAT_PREFIX = '__chat__:'
 
-export type TextCase = 'normal' | 'upper' | 'lower'
-export type FontSizeOption = 14 | 18 | 22
+export type RichColorOption = {
+    label: string
+    value: string
+}
+
+// 6 màu chữ cơ bản (có màu Đen mặc định để chuyển lại khi cần)
+export const RICH_TEXT_COLORS: RichColorOption[] = [
+    { label: 'Đen (mặc định)', value: '#111827' },
+    { label: 'Đỏ', value: '#dc2626' },
+    { label: 'Cam', value: '#ea580c' },
+    { label: 'Vàng', value: '#ca8a04' },
+    { label: 'Xanh lá', value: '#16a34a' },
+    { label: 'Xanh dương', value: '#2563eb' }
+]
 
 // Các loại nội dung đặc biệt gửi qua trường mes của API
 export type FormattedMessagePayload =
     | {
           kind: 'rich'
           text: string
-          textCase: TextCase
-          fontSize: FontSizeOption
       }
     | {
           kind: 'sticker'
@@ -35,6 +45,16 @@ export const STICKER_LIST = [
     '😀', '😂', '😍', '🥰', '😎', '😭',
     '👍', '❤️', '🔥', '🎉', '🙏', '👏'
 ]
+
+// Bỏ các thẻ định dạng để lấy chữ thuần (hiện ở cột danh sách bên trái và tìm kiếm)
+export function stripRichTags(text: string): string {
+    return text
+        .replace(/\[color=#[0-9a-fA-F]{6}\]([\s\S]*?)\[\/color\]/g, '$1')
+        .replace(/\[size=(?:14|18|22)\]([\s\S]*?)\[\/size\]/g, '$1')
+        .replace(/\*\*([\s\S]*?)\*\*/g, '$1')
+        .replace(/__([\s\S]*?)__/g, '$1')
+        .replace(/\*([^\s*][^*]*?)\*/g, '$1')
+}
 
 // Đóng gói object thành chuỗi gửi qua API (mã hóa emoji sang unicode để DB không bị lỗi dấu ?)
 export function encodeFormattedMessage(payload: FormattedMessagePayload): string {
@@ -62,15 +82,7 @@ export function parseFormattedMessage(raw: string): FormattedMessagePayload | nu
         if (parsed.kind === 'rich' && typeof parsed.text === 'string') {
             return {
                 kind: 'rich',
-                text: parsed.text,
-                textCase:
-                    parsed.textCase === 'upper' || parsed.textCase === 'lower'
-                        ? parsed.textCase
-                        : 'normal',
-                fontSize:
-                    parsed.fontSize === 14 || parsed.fontSize === 18 || parsed.fontSize === 22
-                        ? parsed.fontSize
-                        : 14
+                text: parsed.text
             }
         }
 
@@ -109,7 +121,7 @@ export function getMessagePreview(raw: string): string {
     const parsed = parseFormattedMessage(raw)
     if (!parsed) return raw
 
-    if (parsed.kind === 'rich') return parsed.text
+    if (parsed.kind === 'rich') return stripRichTags(parsed.text)
     if (parsed.kind === 'sticker') return `[Sticker] ${parsed.sticker}`
     if (parsed.kind === 'image') return '[Hình ảnh]'
     if (parsed.kind === 'video') return '[Video]'
