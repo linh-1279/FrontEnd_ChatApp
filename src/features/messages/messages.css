@@ -155,38 +155,73 @@
     background: #f1f5f9;
 }
 
-/* Thanh tìm kiếm tin nhắn */
+/* Ô tìm kiếm kiểu Zalo nằm gọn trong Header */
 .chat-window__search-bar {
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 16px;
+    gap: 6px;
+    padding: 4px 10px;
     background: #ffffff;
-    border-bottom: 1px solid #e5e7eb;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+}
+
+.chat-window__search-bar:focus-within {
+    border-color: #0068ff;
+}
+
+.search-bar__icon {
+    color: #64748b;
+    flex-shrink: 0;
 }
 
 .chat-window__search-bar input {
-    flex: 1;
-    padding: 6px 10px;
-    border: 1px solid #cbd5e1;
-    border-radius: 6px;
+    width: 170px;
+    padding: 3px 4px;
+    border: none;
+    background: transparent;
     font-size: 13px;
+    color: #0f172a;
     outline: none;
 }
 
 .chat-window__search-count {
     font-size: 12px;
     color: #64748b;
+    padding: 0 4px;
+    white-space: nowrap;
 }
 
 .chat-window__search-bar button {
-    padding: 6px 10px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
     border: none;
     border-radius: 6px;
-    background: #f1f5f9;
-    color: #334155;
-    font-size: 12px;
+    background: transparent;
+    color: #475569;
+    font-size: 13px;
     cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.chat-window__search-bar button.search-bar__close-text {
+    width: auto;
+    padding: 0 6px;
+    font-size: 12px;
+    color: #64748b;
+}
+
+.chat-window__search-bar button:hover:not(:disabled) {
+    background: #f1f5f9;
+    color: #0f172a;
+}
+
+.chat-window__search-bar button:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
 }
 
 /* Vùng lịch sử tin nhắn */
@@ -557,4 +592,16 @@
 
 .image-preview-close:hover {
     background: rgba(255, 255, 255, 0.35);
+}
+
+/* Bôi vàng từ khóa và viền nổi bật tin nhắn đang chọn khi tìm kiếm */
+.search-highlight {
+    background: #fef08a;
+    color: #0f172a;
+    padding: 0 2px;
+    border-radius: 3px;
+}
+
+.message-row--search-active .message-bubble {
+    outline: 2px solid #0068ff;
 }

@@ -7,10 +7,31 @@ import '../messages.css'
 type MessageBubbleProps = {
     message: ChatMessage
     currentUserName: string
+    searchKeyword?: string
+    isSearchActive?: boolean
+}
+
+// Bôi vàng từ khóa đang tìm kiếm trong đoạn chữ
+function highlightKeyword(text: string, keyword: string): ReactNode[] {
+    if (!keyword) return [text]
+
+    const escaped = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    const regex = new RegExp(`(${escaped})`, 'gi')
+    const parts = text.split(regex)
+
+    return parts.map((part, index) =>
+        part.toLowerCase() === keyword.toLowerCase() ? (
+            <mark key={index} className="search-highlight">
+                {part}
+            </mark>
+        ) : (
+            <Fragment key={index}>{part}</Fragment>
+        )
+    )
 }
 
 // Tự động biến các đường dẫn http/https trong nội dung thành link bấm được
-function renderTextWithLinks(text: string): ReactNode[] {
+function renderTextWithLinks(text: string, searchKeyword = ''): ReactNode[] {
     const parts = text.split(/(https?:\/\/[^\s]+)/g)
 
     return parts.map((part, index) => {
@@ -28,12 +49,12 @@ function renderTextWithLinks(text: string): ReactNode[] {
             )
         }
 
-        return <Fragment key={index}>{part}</Fragment>
+        return <Fragment key={index}>{highlightKeyword(part, searchKeyword)}</Fragment>
     })
 }
 
 // Hiển thị từng đoạn chữ có định dạng **đậm**, *nghiêng*, __gạch chân__, [size=...], [color=...]
-function renderFormattedText(text: string): ReactNode[] {
+function renderFormattedText(text: string, searchKeyword = ''): ReactNode[] {
     const pattern =
         /(\[color=#[0-9a-fA-F]{6}\][\s\S]*?\[\/color\]|\[size=(?:14|18|22)\][\s\S]*?\[\/size\]|\*\*[\s\S]*?\*\*|__[\s\S]*?__|\*[^\s*][^*]*?\*)/g
 
@@ -43,7 +64,9 @@ function renderFormattedText(text: string): ReactNode[] {
 
     while ((match = pattern.exec(text)) !== null) {
         if (match.index > lastIndex) {
-            result.push(...renderTextWithLinks(text.slice(lastIndex, match.index)))
+            result.push(
+                ...renderTextWithLinks(text.slice(lastIndex, match.index), searchKeyword)
+            )
         }
 
         const token = match[0]
@@ -53,7 +76,7 @@ function renderFormattedText(text: string): ReactNode[] {
             const inner = token.slice(15, -8)
             result.push(
                 <span key={match.index} style={{ color }}>
-                    {renderFormattedText(inner)}
+                    {renderFormattedText(inner, searchKeyword)}
                 </span>
             )
         } else if (token.startsWith('[size=')) {
@@ -61,25 +84,25 @@ function renderFormattedText(text: string): ReactNode[] {
             const inner = token.slice(9, -7)
             result.push(
                 <span key={match.index} style={{ fontSize: `${size}px` }}>
-                    {renderFormattedText(inner)}
+                    {renderFormattedText(inner, searchKeyword)}
                 </span>
             )
         } else if (token.startsWith('**') && token.endsWith('**')) {
             result.push(
                 <strong key={match.index}>
-                    {renderFormattedText(token.slice(2, -2))}
+                    {renderFormattedText(token.slice(2, -2), searchKeyword)}
                 </strong>
             )
         } else if (token.startsWith('__') && token.endsWith('__')) {
             result.push(
                 <u key={match.index}>
-                    {renderFormattedText(token.slice(2, -2))}
+                    {renderFormattedText(token.slice(2, -2), searchKeyword)}
                 </u>
             )
         } else if (token.startsWith('*') && token.endsWith('*')) {
             result.push(
                 <em key={match.index}>
-                    {renderFormattedText(token.slice(1, -1))}
+                    {renderFormattedText(token.slice(1, -1), searchKeyword)}
                 </em>
             )
         }
@@ -88,7 +111,7 @@ function renderFormattedText(text: string): ReactNode[] {
     }
 
     if (lastIndex < text.length) {
-        result.push(...renderTextWithLinks(text.slice(lastIndex)))
+        result.push(...renderTextWithLinks(text.slice(lastIndex), searchKeyword))
     }
 
     return result
@@ -96,7 +119,9 @@ function renderFormattedText(text: string): ReactNode[] {
 
 function MessageBubble({
     message,
-    currentUserName
+    currentUserName,
+    searchKeyword = '',
+    isSearchActive = false
 }: MessageBubbleProps) {
     const [previewOpen, setPreviewOpen] = useState(false)
 
@@ -110,7 +135,12 @@ function MessageBubble({
             : url
 
     return (
-        <div className={`message-row ${isMine ? 'message-row--mine' : 'message-row--other'}`}>
+        <div
+            id={`msg-${message.id}`}
+            className={`message-row ${isMine ? 'message-row--mine' : 'message-row--other'} ${
+                isSearchActive ? 'message-row--search-active' : ''
+            }`}
+        >
             {!isMine && (
                 <div className="message-sender">
                     {message.name}
@@ -121,7 +151,7 @@ function MessageBubble({
                 {/* Tin nhắn Rich Text */}
                 {formatted?.kind === 'rich' && (
                     <p className="message-content">
-                        {renderFormattedText(formatted.text)}
+                        {renderFormattedText(formatted.text, searchKeyword)}
                     </p>
                 )}
 
@@ -193,7 +223,7 @@ function MessageBubble({
                             </span>
                             <span className="message-file__info">
                                 <span className="message-file__name">
-                                    {formatted.fileName}
+                                    {highlightKeyword(formatted.fileName, searchKeyword)}
                                 </span>
                                 <span className="message-file__hint">
                                     Nhấn để mở tệp
@@ -219,7 +249,7 @@ function MessageBubble({
                 {/* Tin nhắn chữ bình thường (có tự nhận diện link) */}
                 {!formatted && (
                     <p className="message-content">
-                        {renderTextWithLinks(message.mes)}
+                        {renderTextWithLinks(message.mes, searchKeyword)}
                     </p>
                 )}
 

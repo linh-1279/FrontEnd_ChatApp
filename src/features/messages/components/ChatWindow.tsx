@@ -30,27 +30,65 @@ function ChatWindow({
     const historyRef = useRef<HTMLDivElement>(null)
     const [showSearch, setShowSearch] = useState(false)
     const [searchKeyword, setSearchKeyword] = useState('')
+    const [activeMatchIndex, setActiveMatchIndex] = useState(0)
 
     // Khi đổi sang cuộc trò chuyện khác thì đóng thanh tìm kiếm
     useEffect(() => {
         setShowSearch(false)
         setSearchKeyword('')
+        setActiveMatchIndex(0)
     }, [conversationName])
 
-    // Lọc tin nhắn nếu người dùng đang gõ từ khóa tìm kiếm
-    const keyword = searchKeyword.trim().toLowerCase()
-    const visibleMessages = keyword
-        ? messages.filter((msg) =>
-              getMessagePreview(msg.mes).toLowerCase().includes(keyword)
-          )
-        : messages
+    // Tìm danh sách ID các tin nhắn khớp từ khóa (giữ nguyên toàn bộ mạch chat)
+    const keyword = searchKeyword.trim()
+    const lowerKeyword = keyword.toLowerCase()
+    const matchedIds = lowerKeyword
+        ? messages
+              .filter((msg) =>
+                  getMessagePreview(msg.mes).toLowerCase().includes(lowerKeyword)
+              )
+              .map((msg) => msg.id)
+        : []
+
+    // Khi đổi từ khóa, mặc định nhảy tới kết quả mới nhất
+    useEffect(() => {
+        if (matchedIds.length > 0) {
+            setActiveMatchIndex(matchedIds.length - 1)
+        } else {
+            setActiveMatchIndex(0)
+        }
+    }, [lowerKeyword, matchedIds.length])
+
+    const activeMatchId =
+        matchedIds.length > 0 ? matchedIds[activeMatchIndex] : null
+
+    // Cuộn tới tin nhắn đang được chọn trong kết quả tìm kiếm
+    useEffect(() => {
+        if (activeMatchId === null) return
+        const target = document.getElementById(`msg-${activeMatchId}`)
+        target?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    }, [activeMatchId])
 
     // Tự động cuộn xuống tin nhắn mới nhất khi không đang tìm kiếm
     useEffect(() => {
-        if (!keyword && historyRef.current) {
+        if (!lowerKeyword && historyRef.current) {
             historyRef.current.scrollTop = historyRef.current.scrollHeight
         }
-    }, [messages, keyword])
+    }, [messages, lowerKeyword])
+
+    const handlePrevMatch = () => {
+        if (matchedIds.length === 0) return
+        setActiveMatchIndex((prev) =>
+            prev <= 0 ? matchedIds.length - 1 : prev - 1
+        )
+    }
+
+    const handleNextMatch = () => {
+        if (matchedIds.length === 0) return
+        setActiveMatchIndex((prev) =>
+            prev >= matchedIds.length - 1 ? 0 : prev + 1
+        )
+    }
 
     // Hiển thị tiêu đề phụ phù hợp với chat cá nhân hay nhóm chat
     const conversationSubtitle =
@@ -79,59 +117,93 @@ function ChatWindow({
                     </div>
                 </div>
 
-                {/* Nút tìm kiếm tin nhắn */}
+                {/* Nút tìm kiếm hoặc ô tìm kiếm nằm gọn ngay trong Header */}
                 <div className="chat-window__actions">
-                    <button
-                        type="button"
-                        className={showSearch ? 'action-btn--active' : ''}
-                        aria-label="Tìm kiếm tin nhắn"
-                        title="Tìm kiếm tin nhắn"
-                        onClick={() => {
-                            setShowSearch((prev) => !prev)
-                            setSearchKeyword('')
-                        }}
-                    >
-                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                            <circle cx="11" cy="11" r="8" />
-                            <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                        </svg>
-                    </button>
+                    {showSearch ? (
+                        <div className="chat-window__search-bar">
+                            <svg className="search-bar__icon" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                            <input
+                                type="text"
+                                autoFocus
+                                spellCheck={false}
+                                placeholder="Tìm tin nhắn..."
+                                value={searchKeyword}
+                                onChange={(e) => setSearchKeyword(e.target.value)}
+                                onKeyDown={(e) => {
+                                    if (e.key === 'Escape') {
+                                        setShowSearch(false)
+                                        setSearchKeyword('')
+                                    } else if (e.key === 'Enter' && matchedIds.length > 0) {
+                                        e.preventDefault()
+                                        handlePrevMatch()
+                                    }
+                                }}
+                            />
+                            {keyword && (
+                                <>
+                                    <span className="chat-window__search-count">
+                                        {matchedIds.length > 0
+                                            ? `${activeMatchIndex + 1}/${matchedIds.length}`
+                                            : '0/0'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        onClick={handlePrevMatch}
+                                        disabled={matchedIds.length === 0}
+                                        title="Kết quả trước"
+                                    >
+                                        ↑
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={handleNextMatch}
+                                        disabled={matchedIds.length === 0}
+                                        title="Kết quả tiếp theo"
+                                    >
+                                        ↓
+                                    </button>
+                                </>
+                            )}
+                            <button
+                                type="button"
+                                className="search-bar__close-text"
+                                onClick={() => {
+                                    setShowSearch(false)
+                                    setSearchKeyword('')
+                                }}
+                                title="Đóng tìm kiếm"
+                            >
+                                Đóng
+                            </button>
+                        </div>
+                    ) : (
+                        <button
+                            type="button"
+                            aria-label="Tìm kiếm tin nhắn"
+                            title="Tìm kiếm tin nhắn"
+                            onClick={() => setShowSearch(true)}
+                        >
+                            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                <circle cx="11" cy="11" r="8" />
+                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                            </svg>
+                        </button>
+                    )}
                 </div>
             </header>
-
-            {/* Thanh tìm kiếm tin nhắn */}
-            {showSearch && (
-                <div className="chat-window__search-bar">
-                    <input
-                        type="text"
-                        placeholder="Tìm kiếm tin nhắn trong cuộc trò chuyện..."
-                        value={searchKeyword}
-                        onChange={(e) => setSearchKeyword(e.target.value)}
-                    />
-                    {keyword && (
-                        <span className="chat-window__search-count">
-                            {visibleMessages.length} kết quả
-                        </span>
-                    )}
-                    <button
-                        type="button"
-                        onClick={() => {
-                            setShowSearch(false)
-                            setSearchKeyword('')
-                        }}
-                    >
-                        Đóng
-                    </button>
-                </div>
-            )}
 
             {/* Khu vực hiển thị tin nhắn */}
             <div className="chat-window__history" ref={historyRef}>
                 <MessageStatus loading={loading} error={error} />
 
                 <MessageList
-                    messages={visibleMessages}
+                    messages={messages}
                     currentUserName={currentUserName}
+                    searchKeyword={keyword}
+                    activeMatchId={activeMatchId}
                 />
             </div>
 
