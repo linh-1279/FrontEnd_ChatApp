@@ -6,7 +6,7 @@ import { registerAccount } from './../../../services/authService'
 
 import AuthLayout from './../../../components/AuthLayout'
 import PasswordInput from './../../../components/PasswordInput'
-import '../../auth/auth.css'
+import '../auth.css'
 
 
 function RegisterPage(){
@@ -39,7 +39,7 @@ function RegisterPage(){
             return;
         }
         // kiểm tra email
-         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+\.[^\s@]+$/.test(email.trim())){
+         if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())){
             setError('Email không hợp lệ');
             return;
         }
@@ -53,7 +53,7 @@ function RegisterPage(){
             setError('Mật khẩu phải có ít nhất 1 số');
             return;
         }
-        if(!/[A-z]/.test(password)){
+        if(!/[A-Z]/.test(password)){
             setError('Mật khẩu phải có ít nhất 1 chữ in hoa');
             return;
         }
@@ -94,6 +94,7 @@ function RegisterPage(){
                         <label>Họ và tên</label>
 
                         <input
+                            id ="name"
                             type="text"
                             value={name}
                             onChange={(e) => setName(e.target.value)}
@@ -105,6 +106,7 @@ function RegisterPage(){
                         <label>Tên người dùng</label>
 
                         <input
+                            id="username"
                             type="text"
                             value={username}
                             onChange={(e) => setUsername(e.target.value)}
@@ -116,6 +118,7 @@ function RegisterPage(){
                         <label>Email</label>
 
                         <input
+                            id="email"
                             type="text"
                             value={email}
                             onChange={(e) => setEmail(e.target.value)}

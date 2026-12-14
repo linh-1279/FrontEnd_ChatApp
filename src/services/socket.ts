@@ -118,11 +118,17 @@ function connectSocket(): Promise<WebSocket> {
         }
 
         // Khi mất kết nối thì dọn dẹp các request đang chờ
-        ws.onclose = () => {
+        ws.onclose = (event) => {
             console.log('WebSocket đã đóng kết nối')
-            socket = null
+            console.log(event.code)
+            console.log(event.reason)
+            console.log(event.wasClean)
+            if(socket === ws){
+             socket = null
+            }
             Object.keys(pendingRequest).forEach((event) => {
-                const request = pendingRequest[event]
+                const requestEvent = event === 'CHECK_USER_EXIST'?'CHAT_CHECK_USER_EXIST': event
+                const request = pendingRequest[requestEvent]
                 clearTimeout(request.timer)
                 request.reject(new Error('Kết nối WebSocket đã bị đóng'))
                 delete pendingRequest[event]
@@ -173,7 +179,6 @@ export async function sendWebSocketEvent(
         reject: rejectFn,
         timer
     }
-
     ws.send(requestJson)
     return promise
 }

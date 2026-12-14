@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import "../style/auth.css";
+import "../features/auth/auth.css";
 
 function AuthLayout({ children }: { children: ReactNode }) {
     return (
