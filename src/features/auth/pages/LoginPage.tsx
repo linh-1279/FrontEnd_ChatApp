@@ -9,7 +9,7 @@ import { loginAccount } from './../../../services/authService'
 
 import AuthLayout from './../../../components/AuthLayout'
 import PasswordInput from './../../../components/PasswordInput'
-import '../../auth/auth.css'
+import '../auth.css'
 
 function LoginPage() {
     const [username, setUsername] = useState('')

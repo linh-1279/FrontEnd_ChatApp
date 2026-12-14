@@ -180,7 +180,7 @@ export function subscribeIncomingMessages(
 export async function checkUserExist(user: string): Promise<boolean> {
     try {
         const response = await sendWebSocketEvent(
-            'CHECK_USER_EXIST',
+            'CHAT_CHECK_USER_EXIST',
             { user },
             4000
         )

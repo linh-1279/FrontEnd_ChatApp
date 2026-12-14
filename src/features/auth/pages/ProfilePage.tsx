@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { use, useState } from 'react'
 import {  useNavigate } from 'react-router-dom'
 import { logout } from '../auth'
 import { useAppSelector, useAppDispatch } from './../../../app/hooks'
 
 import EditProfileForm from './../components/EditProfileForm'
-import '../../auth/auth.css'
+import '../auth.css'
 import { logoutAccount } from '../../../services/authService'
 
 function ProfilePage(){
@@ -36,7 +36,7 @@ function ProfilePage(){
 
     if(!user){
         return(
-            <div>
+            <div className="profile-page">
                 <h2>Bạn chưa đăng nhập</h2>
                 <button onClick={() => navigate('/login')}>
                     Đăng nhập
@@ -46,29 +46,67 @@ function ProfilePage(){
     }
 
     return(
-        <div className = 'profile-page'>
+        <div className = "profile-page">
+            <button className="profile-back-btn" onClick = {() => navigate('/chat')}>
+                <span>X</span></button>
+
             <h1>Hồ sơ cá nhân</h1>
-            <div className='profile-info'>
+            {!showEditForm ?(
+            <div className="profile-info">
 
                 <div className='profile-avatar'>
                     {user.username.charAt(0).toUpperCase()}
                 </div>
 
                 <h2>{user.username}</h2>
-                    {user.email && (<p>Email: {user.email}</p>)}
-                <button onClick = {() => setShowEditForm(true)}>
+                <div className="profile-detail">
+                    <span>Tên người dùng</span>
+                    <p>{user.username}</p>
+                </div>
+                <div className="profile-detail">
+                    <span>Email</span>
+                    <p>{user.email || "chưa cập nhật email"}</p>
+                </div>
+                 <div className="profile-detail">
+                    <span>Mật khẩu</span>
+                    <p>.........</p>
+                </div>
+                <button className="profile-edit-btn" onClick = {() => setShowEditForm(true)}>
                     Chỉnh sửa hồ sơ
                 </button>
-                <button onClick = {() => navigate('/chat')}> Quay lại trò chuyện</button>
 
-                <button onClick = {handleLogout} disabled = {loading}>
+                <button className="profile-logout-btn" onClick = {handleLogout} disabled = {loading}>
                     {loading ? 'Đang đăng xuất...' : 'Đăng xuất'}
                 </button>
                 {error && (<p className='error-message'>{error}</p>)}
                 
             </div>
+            ) : (
+                <div className="profile-edit-layout">
+                    <div className="profile-summary">
+                        <div className="profile-avatar">
+                            {user.username.charAt(0).toUpperCase()}
+                        </div>
 
-            {showEditForm && (<EditProfileForm onClose={()=> setShowEditForm(false)}/>)}
+                        <h2>{user.username}</h2>
+                        <p className="profile-summary-subtitle">Thông tin tài khoản</p>
+                        <div className="profile-detail">
+                            <span>Tên người dùng</span>
+                            <p>{user.username}</p>
+                        </div>
+                        <div className="profile-detail">
+                            <span>Email</span>
+                            <p>{user.email || "chưa cập nhật email"}</p>
+                        </div>
+                        <div className="profile-detail">
+                            <span>Mật khẩu</span>
+                            <p>.........</p>
+                        </div>
+                    </div>
+
+                    <EditProfileForm onClose={() => setShowEditForm(false)}/>
+                </div>
+            )}
         </div>
     )
 }
