@@ -77,7 +77,7 @@ body,
 /* Toàn bộ trang */
 body {
     min-width: 320px;
-    overflow: scroll;
+    overflow: hidden;
     background: var(--bg);
 }
 

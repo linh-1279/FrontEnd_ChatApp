@@ -1,32 +1,4 @@
-html, body #root{
-    width: 100%;
-    min-width: 100%;
-    height: auto;
-    margin: 0;
-    overflow: scroll;
-}
 
-body{
-    width: 100%;
-    min-width: 320px;
-    min-height: 100vh;
-    height: auto;
-    margin: 0;
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-#root{
-    min-height: 100vh;
-    width: 100%;
-    max-width: none;
-    height: auto;
-    margin: 0;
-    padding: 0;
-    text-align: left;
-    border: none;
-    display: block;
-    box-sizing: border-box;
-}
 
 .auth-container{
     min-height: 100vh;

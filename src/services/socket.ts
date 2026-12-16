@@ -127,10 +127,11 @@ function connectSocket(): Promise<WebSocket> {
              socket = null
             }
             Object.keys(pendingRequest).forEach((event) => {
-                const requestEvent = event === 'CHECK_USER_EXIST'?'CHAT_CHECK_USER_EXIST': event
-                const request = pendingRequest[requestEvent]
-                clearTimeout(request.timer)
-                request.reject(new Error('Kết nối WebSocket đã bị đóng'))
+                const request = pendingRequest[event]
+                if (request) {
+                    clearTimeout(request.timer)
+                    request.reject(new Error('Kết nối WebSocket đã bị đóng'))
+                }
                 delete pendingRequest[event]
             })
         }
