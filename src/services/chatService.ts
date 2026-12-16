@@ -161,7 +161,10 @@ export function subscribeIncomingMessages(
 
         // Chuyển dữ liệu server gửi về thành đúng kiểu ChatMessage để đưa vào Redux
         const newMessage: ChatMessage = {
-            id: typeof data.id === 'number' ? data.id : Date.now(),
+            id:
+                typeof data.id === 'number' && data.id > 0
+                    ? data.id
+                    : Date.now() + Math.floor(Math.random() * 1000),
             name: data.name,
             to: data.to,
             mes: data.mes,
