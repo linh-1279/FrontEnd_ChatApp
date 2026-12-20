@@ -20,23 +20,39 @@ import {
     setConversations,
     selectConversation,
     addConversation,
+    removeConversation,
     clearConversations,
     updateLastMessage,
     incrementUnread,
-    setConversationsLoading,
-    setConversationsError
+    type Conversation,
+    type ConversationType
 } from '../features/conversations/conversationSlice'
+import {
+    getConversationKey,
+    leaveSharedGroup,
+    loadAccountMeta,
+    mergeServerWithAccountStorage,
+    mergeSharedGroupMembers,
+    registerSharedGroup,
+    saveAccountMeta,
+    subscribeGroupSync,
+    syncAccountConversations,
+    upsertLocalOnlyConversation
+} from '../features/conversations/conversationStorage'
 import { logout } from '../auth/authSlice'
 import { logoutAccount } from '../services/authService'
 import {
     getUserList,
+    getRoomChatHistory,
     getChatMessages,
     sendChatMessage,
     subscribeIncomingMessages,
     formatCurrentTime,
     checkUserExist,
     createRoom,
-    joinRoom
+    joinRoom,
+    outRoom,
+    getStableConversationId
 } from '../services/chatService'
 
 import '../features/messages/messages.css'
@@ -59,20 +75,15 @@ function ChatPage() {
         (state) => state.auth.loggedIn
     )
 
-    // Dữ liệu tin nhắn
-    const messages = useAppSelector(
-        (state) => state.messages.messages
-    )
-
-    const messagesLoading = useAppSelector(
-        (state) => state.messages.loading
-    )
-
-    const messagesError = useAppSelector(
-        (state) => state.messages.error
-    )
-
     // Dữ liệu cuộc trò chuyện
+    const ownerUsername = useAppSelector(
+        (state) => state.conversations.ownerUsername
+    )
+
+    const hasLoadedConversations = useAppSelector(
+        (state) => state.conversations.hasLoaded
+    )
+
     const conversations = useAppSelector(
         (state) => state.conversations.conversations
     )
@@ -87,6 +98,19 @@ function ChatPage() {
 
     const conversationsError = useAppSelector(
         (state) => state.conversations.error
+    )
+
+    // Dữ liệu tin nhắn
+    const messages = useAppSelector(
+        (state) => state.messages.messages
+    )
+
+    const messagesLoading = useAppSelector(
+        (state) => state.messages.loading
+    )
+
+    const messagesError = useAppSelector(
+        (state) => state.messages.error
     )
 
     // Tìm cuộc trò chuyện đang được chọn
@@ -105,12 +129,13 @@ function ChatPage() {
     const selectedConversationRef = useRef(selectedConversation)
     selectedConversationRef.current = selectedConversation
 
-    // Lưu lời chào mở đầu cần gửi ngay sau khi mở cuộc trò chuyện mới
-    const pendingGreetingRef = useRef<{
-        name: string
-        type: 0 | 1
-        mes: string
-    } | null>(null)
+    const ownerUsernameRef = useRef(ownerUsername)
+    const hasLoadedRef = useRef(hasLoadedConversations)
+
+    useEffect(() => {
+        ownerUsernameRef.current = ownerUsername
+        hasLoadedRef.current = hasLoadedConversations
+    }, [ownerUsername, hasLoadedConversations])
 
     // Trạng thái phân trang để xem tin nhắn cũ hơn (page > 1)
     const [page, setPage] = useState(1)
@@ -124,37 +149,73 @@ function ChatPage() {
         }
     }, [loggedIn, currentUserName, navigate])
 
-    // Tải danh sách cuộc trò chuyện từ server khi vào trang chat
+    // Dự phòng: chỉ tải GET_USER_LIST khi chưa được nạp ở bước đăng nhập / khôi phục phiên
     useEffect(() => {
         if (!loggedIn || !currentUserName) return
 
-        let cancelled = false
-
-        const loadUserList = async () => {
-            dispatch(setConversationsLoading(true))
-
-            try {
-                const list = await getUserList()
-                if (!cancelled) {
-                    dispatch(setConversations(list))
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    const message =
-                        err instanceof Error
-                            ? err.message
-                            : 'Không thể tải danh sách cuộc trò chuyện'
-                    dispatch(setConversationsError(message))
-                }
-            }
+        const sameOwner =
+            ownerUsernameRef.current?.toLowerCase() ===
+            currentUserName.trim().toLowerCase()
+        if (sameOwner && hasLoadedRef.current) {
+            return
         }
 
-        loadUserList()
+        let cancelled = false
+
+        syncAccountConversations(dispatch, currentUserName, () => !cancelled)
 
         return () => {
             cancelled = true
         }
     }, [loggedIn, currentUserName, dispatch])
+
+    // Lưu metadata tin nhắn cuối / chưa đọc / thành viên riêng cho đúng tài khoản đang đăng nhập
+    useEffect(() => {
+        if (
+            !loggedIn ||
+            !currentUserName ||
+            ownerUsername?.toLowerCase() !== currentUserName.trim().toLowerCase()
+        ) {
+            return
+        }
+
+        const existingMeta = loadAccountMeta(currentUserName)
+        let changed = false
+
+        for (const item of conversations) {
+            const key = getConversationKey(item.type, item.name)
+            const prev = existingMeta[key]
+            const nextLastMes = item.lastMessage || prev?.lastMessage || ''
+            const nextTime =
+                item.lastMessageTime || prev?.lastMessageTime || ''
+            const nextUnread = item.unreadCount
+            const nextMembers = item.members ?? prev?.members
+            const nextOwner = item.owner ?? prev?.owner
+
+            if (
+                !prev ||
+                prev.lastMessage !== nextLastMes ||
+                prev.lastMessageTime !== nextTime ||
+                prev.unreadCount !== nextUnread ||
+                prev.owner !== nextOwner ||
+                JSON.stringify(prev.members ?? []) !==
+                    JSON.stringify(nextMembers ?? [])
+            ) {
+                existingMeta[key] = {
+                    lastMessage: nextLastMes,
+                    lastMessageTime: nextTime,
+                    unreadCount: nextUnread,
+                    members: nextMembers,
+                    owner: nextOwner
+                }
+                changed = true
+            }
+        }
+
+        if (changed) {
+            saveAccountMeta(currentUserName, existingMeta)
+        }
+    }, [loggedIn, currentUserName, ownerUsername, conversations])
 
     // Tải lịch sử tin nhắn mỗi khi người dùng chọn cuộc trò chuyện khác
     useEffect(() => {
@@ -170,12 +231,49 @@ function ChatPage() {
             dispatch(setLoading(true))
 
             try {
-                const history = await getChatMessages(
-                    selectedConversationName,
-                    selectedConversationType,
-                    1
-                )
-                if (cancelled) return
+                let history: ChatMessage[]
+
+                if (selectedConversationType === 1) {
+                    const roomData = await getRoomChatHistory(
+                        selectedConversationName,
+                        1
+                    )
+                    if (cancelled) return
+
+                    history = roomData.messages
+                    if (roomData.members.length > 0 || roomData.owner) {
+                        const synced = mergeSharedGroupMembers(
+                            selectedConversationName,
+                            roomData.members,
+                            currentUserName,
+                            {
+                                owner: roomData.owner,
+                                authoritative: true
+                            }
+                        )
+                        if (
+                            selectedConversationRef.current &&
+                            selectedConversationRef.current.type === 1 &&
+                            selectedConversationRef.current.name.toLowerCase() ===
+                                selectedConversationName.trim().toLowerCase()
+                        ) {
+                            dispatch(
+                                addConversation({
+                                    ...selectedConversationRef.current,
+                                    members: synced.otherMembers,
+                                    owner: synced.owner
+                                })
+                            )
+                        }
+                    }
+                } else {
+                    history = await getChatMessages(
+                        selectedConversationName,
+                        selectedConversationType,
+                        1
+                    )
+                    if (cancelled) return
+                }
 
                 dispatch(setMessages(history))
                 setPage(1)
@@ -192,46 +290,8 @@ function ChatPage() {
                         })
                     )
                 }
-
-                // Nếu vừa kết bạn kèm lời chào thì gửi tin nhắn mở đầu ngay sau khi tải xong lịch sử
-                const pending = pendingGreetingRef.current
-                if (
-                    pending &&
-                    pending.name.toLowerCase() ===
-                    selectedConversationName.toLowerCase() &&
-                    pending.type === selectedConversationType &&
-                    currentUserName
-                ) {
-                    pendingGreetingRef.current = null
-                    await sendChatMessage(
-                        selectedConversationName,
-                        pending.mes,
-                        pending.type
-                    )
-
-                    const greetingMessage: ChatMessage = {
-                        id: Date.now(),
-                        name: currentUserName,
-                        to: selectedConversationName,
-                        mes: pending.mes,
-                        createAt: formatCurrentTime(),
-                        type: selectedConversationType
-                    }
-
-                    dispatch(addMessage(greetingMessage))
-                    if (selectedConversationRef.current) {
-                        dispatch(
-                            updateLastMessage({
-                                id: selectedConversationRef.current.id,
-                                lastMessage: getMessagePreview(pending.mes),
-                                lastMessageTime: greetingMessage.createAt
-                            })
-                        )
-                    }
-                }
             } catch (err) {
                 if (!cancelled) {
-                    pendingGreetingRef.current = null
                     const message =
                         err instanceof Error
                             ? err.message
@@ -260,7 +320,12 @@ function ChatPage() {
 
         const unsubscribe = subscribeIncomingMessages((incomingMessage) => {
             // Bỏ qua nếu là tin do chính mình gửi (đã tự thêm lúc bấm gửi)
-            if (incomingMessage.name === currentUserName) return
+            if (
+                incomingMessage.name.toLowerCase() ===
+                currentUserName.trim().toLowerCase()
+            ) {
+                return
+            }
 
             // Xác định tên cuộc trò chuyện của tin nhắn vừa đến
             const targetName =
@@ -270,33 +335,63 @@ function ChatPage() {
 
             // Nếu đang mở đúng cuộc trò chuyện này thì thêm thẳng vào khung chat
             const currentSelected = selectedConversationRef.current
-            if (currentSelected && currentSelected.name === targetName) {
+            const isCurrentlyOpen =
+                Boolean(currentSelected) &&
+                currentSelected?.type === incomingMessage.type &&
+                currentSelected?.name.toLowerCase() ===
+                    targetName.trim().toLowerCase()
+
+            if (isCurrentlyOpen) {
                 dispatch(addMessage(incomingMessage))
             }
 
             // Cập nhật tin nhắn cuối và số chưa đọc ở cột bên trái
             const matchedConversation = conversationsRef.current.find(
-                (c) => c.name === targetName
+                (c) =>
+                    c.type === incomingMessage.type &&
+                    c.name.toLowerCase() === targetName.trim().toLowerCase()
             )
+
+            const preview = getMessagePreview(incomingMessage.mes)
 
             if (matchedConversation) {
                 dispatch(
                     updateLastMessage({
                         id: matchedConversation.id,
-                        lastMessage: getMessagePreview(incomingMessage.mes),
+                        lastMessage: preview,
                         lastMessageTime: incomingMessage.createAt
                     })
                 )
 
-                if (!currentSelected || currentSelected.id !== matchedConversation.id) {
+                if (!isCurrentlyOpen) {
                     dispatch(incrementUnread(matchedConversation.id))
                 }
             } else {
-                // Nếu là người mới nhắn lần đầu thì tải lại danh sách cuộc trò chuyện
-                getUserList()
-                    .then((list) => dispatch(setConversations(list)))
+                // Nếu là người mới nhắn tới thì thêm ngay vào danh sách của tài khoản hiện tại và đồng bộ GET_USER_LIST
+                const msgType: ConversationType =
+                    incomingMessage.type === 1 ? 1 : 0
+                const newConv: Conversation = {
+                    id: getStableConversationId(msgType, targetName),
+                    name: targetName.trim(),
+                    type: msgType,
+                    lastMessage: preview,
+                    lastMessageTime: incomingMessage.createAt,
+                    unreadCount: isCurrentlyOpen ? 0 : 1
+                }
+
+                upsertLocalOnlyConversation(currentUserName, newConv)
+                dispatch(addConversation(newConv))
+
+                getUserList(currentUserName)
+                    .then((serverList) => {
+                        const merged = mergeServerWithAccountStorage(
+                            serverList,
+                            currentUserName
+                        )
+                        dispatch(setConversations(merged))
+                    })
                     .catch(() => {
-                        // Bỏ qua nếu tải lại danh sách thất bại
+                        // Đã thêm cuộc trò chuyện mới cục bộ nên không ảnh hưởng hiển thị
                     })
             }
         })
@@ -304,6 +399,13 @@ function ChatPage() {
         return () => {
             unsubscribe()
         }
+    }, [loggedIn, currentUserName, dispatch])
+
+    // Đồng bộ tức thì khi một tab khác tạo hoặc cập nhật nhóm chat có mặt tài khoản hiện tại
+    useEffect(() => {
+        if (!loggedIn || !currentUserName) return
+
+        return subscribeGroupSync(dispatch, currentUserName)
     }, [loggedIn, currentUserName, dispatch])
 
     // Xử lý mở trang thông tin tài khoản
@@ -333,122 +435,159 @@ function ChatPage() {
     }
 
     // Xử lý kết bạn với người dùng mới chưa có trong danh sách hội thoại
-    const handleAddFriend = async (username: string, greeting?: string) => {
+    const handleAddFriend = async (username: string) => {
+        const trimmedTarget = username.trim()
         const existing = conversationsRef.current.find(
             (c) =>
                 c.type === 0 &&
-                c.name.toLowerCase() === username.toLowerCase()
+                c.name.toLowerCase() === trimmedTarget.toLowerCase()
         )
         if (existing) {
             dispatch(selectConversation(existing.id))
             return
         }
 
-        const userExists = await checkUserExist(username)
+        const userExists = await checkUserExist(trimmedTarget)
         if (!userExists) {
             throw new Error(
-                `Tài khoản "${username}" không tồn tại trên hệ thống`
+                `Tài khoản "${trimmedTarget}" không tồn tại trên hệ thống`
             )
         }
 
-        const newId = Date.now()
+        const newId = getStableConversationId(0, trimmedTarget)
         const now = formatCurrentTime()
 
-        if (greeting) {
-            pendingGreetingRef.current = {
-                name: username,
-                type: 0,
-                mes: greeting
-            }
+        const newConv: Conversation = {
+            id: newId,
+            name: trimmedTarget,
+            type: 0,
+            lastMessage: '',
+            lastMessageTime: now,
+            unreadCount: 0
         }
 
-        dispatch(
-            addConversation({
-                id: newId,
-                name: username,
-                type: 0,
-                lastMessage: greeting ? getMessagePreview(greeting) : '',
-                lastMessageTime: now,
-                unreadCount: 0
-            })
-        )
+        upsertLocalOnlyConversation(currentUserName, newConv)
+        dispatch(addConversation(newConv))
         dispatch(selectConversation(newId))
     }
 
     // Xử lý tạo nhóm chat mới với nhiều thành viên
     const handleCreateGroup = async (
         groupName: string,
-        members: string[],
-        sendInvite: boolean
+        members: string[]
     ) => {
-        await createRoom(groupName)
+        const trimmedGroup = groupName.trim()
+        const normalizedSelf = currentUserName.trim().toLowerCase()
 
-        const newId = Date.now()
-        const now = formatCurrentTime()
-
-        if (sendInvite && members.length > 0) {
-            const inviteText = `Mình vừa tạo nhóm "${groupName}", hãy tham gia cùng mọi người nhé!`
-            await Promise.allSettled(
-                members.map(async (member) => {
-                    await sendChatMessage(member, inviteText, 0)
-                    const matched = conversationsRef.current.find(
-                        (c) =>
-                            c.type === 0 &&
-                            c.name.toLowerCase() === member.toLowerCase()
-                    )
-                    if (matched) {
-                        dispatch(
-                            updateLastMessage({
-                                id: matched.id,
-                                lastMessage: getMessagePreview(inviteText),
-                                lastMessageTime: now
-                            })
-                        )
-                    }
-                })
-            )
+        const uniqueMembers: string[] = []
+        const seen = new Set<string>()
+        for (const member of members) {
+            const trimmedMember = member.trim()
+            const normalized = trimmedMember.toLowerCase()
+            if (
+                !trimmedMember ||
+                normalized === normalizedSelf ||
+                seen.has(normalized)
+            ) {
+                continue
+            }
+            seen.add(normalized)
+            uniqueMembers.push(trimmedMember)
         }
 
-        dispatch(
-            addConversation({
-                id: newId,
-                name: groupName,
-                type: 1,
-                lastMessage: `Nhóm gồm ${members.length + 1} thành viên`,
-                lastMessageTime: now,
-                unreadCount: 0,
-                members
-            })
+        if (uniqueMembers.length === 0) {
+            throw new Error('Vui lòng thêm ít nhất 1 thành viên khác để tạo nhóm')
+        }
+
+        // Kiểm tra tuần tự từng thành viên vì socket chỉ giữ 1 pending request cho CHECK_USER_EXIST
+        for (const member of uniqueMembers) {
+            const exists = await checkUserExist(member)
+            if (!exists) {
+                throw new Error(
+                    `Tài khoản "${member}" không tồn tại trên hệ thống`
+                )
+            }
+        }
+
+        await createRoom(trimmedGroup)
+
+        const now = formatCurrentTime()
+        const newConv = registerSharedGroup(
+            trimmedGroup,
+            uniqueMembers,
+            currentUserName,
+            now
         )
-        dispatch(selectConversation(newId))
+
+        upsertLocalOnlyConversation(currentUserName, newConv)
+        dispatch(addConversation(newConv))
+        dispatch(selectConversation(newConv.id))
     }
 
     // Xử lý tham gia nhóm đã tồn tại nếu người dùng chọn tham gia
     const handleJoinGroup = async (groupName: string) => {
-        await joinRoom(groupName)
+        const trimmedGroup = groupName.trim()
+        const roomInfo = await joinRoom(trimmedGroup)
+
+        const synced = mergeSharedGroupMembers(
+            trimmedGroup,
+            roomInfo.members.length > 0 ? roomInfo.members : [currentUserName],
+            currentUserName,
+            {
+                owner: roomInfo.owner,
+                authoritative: roomInfo.members.length > 0
+            }
+        )
 
         const existing = conversationsRef.current.find(
             (c) =>
                 c.type === 1 &&
-                c.name.toLowerCase() === groupName.toLowerCase()
+                c.name.toLowerCase() === trimmedGroup.toLowerCase()
         )
         if (existing) {
+            dispatch(
+                addConversation({
+                    ...existing,
+                    members: synced.otherMembers,
+                    owner: synced.owner
+                })
+            )
             dispatch(selectConversation(existing.id))
             return
         }
 
-        const newId = Date.now()
-        dispatch(
-            addConversation({
-                id: newId,
-                name: groupName,
-                type: 1,
-                lastMessage: 'Đã tham gia nhóm',
-                lastMessageTime: formatCurrentTime(),
-                unreadCount: 0
-            })
-        )
+        const newId = getStableConversationId(1, trimmedGroup)
+        const newConv: Conversation = {
+            id: newId,
+            name: trimmedGroup,
+            type: 1,
+            lastMessage: 'Đã tham gia nhóm',
+            lastMessageTime: formatCurrentTime(),
+            unreadCount: 0,
+            members: synced.otherMembers,
+            owner: synced.owner
+        }
+
+        upsertLocalOnlyConversation(currentUserName, newConv)
+        dispatch(addConversation(newConv))
         dispatch(selectConversation(newId))
+    }
+
+    // Xử lý rời nhóm chat qua OUT_ROOM (chủ phòng không thể rời nhóm)
+    const handleLeaveGroup = async () => {
+        if (!selectedConversation || selectedConversation.type !== 1) return
+
+        const groupId = selectedConversation.id
+        const groupName = selectedConversation.name
+        const owner = selectedConversation.owner?.trim().toLowerCase()
+        if (owner && owner === currentUserName.trim().toLowerCase()) {
+            throw new Error('Chủ phòng không thể rời nhóm')
+        }
+
+        await outRoom(groupName)
+        leaveSharedGroup(groupName, currentUserName)
+        dispatch(removeConversation(groupId))
+        dispatch(clearMessages())
     }
 
     // Xử lý khi người dùng gửi tin nhắn
@@ -512,8 +651,9 @@ function ChatPage() {
 
     return (
         <main className="chat-layout">
-            {/* Sidebar: danh sách cuộc trò chuyện */}
+            {/* Sidebar: danh sách cuộc trò chuyện riêng cho từng tài khoản */}
             <ConversationList
+                key={currentUserName}
                 conversations={conversations}
                 selectedId={selectedId}
                 onSelectConversation={handleSelectConversation}
@@ -536,6 +676,12 @@ function ChatPage() {
                     conversationName={selectedConversation.name}
                     conversationType={selectedConversation.type}
                     members={selectedConversation.members}
+                    roomOwner={selectedConversation.owner}
+                    onLeaveGroup={
+                        selectedConversation.type === 1
+                            ? handleLeaveGroup
+                            : undefined
+                    }
                     onSendMessage={handleSendMessage}
                     loading={messagesLoading}
                     error={messagesError}

@@ -615,8 +615,7 @@
     color: #0068ff;
 }
 
-.new-chat-modal__field input[type='text'],
-.new-chat-modal__field textarea {
+.new-chat-modal__field input[type='text'] {
     width: 100%;
     padding: 10px 12px;
     box-sizing: border-box;
@@ -630,40 +629,9 @@
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.new-chat-modal__field textarea {
-    resize: vertical;
-    min-height: 58px;
-}
-
-.new-chat-modal__field input[type='text']:focus,
-.new-chat-modal__field textarea:focus {
+.new-chat-modal__field input[type='text']:focus {
     border-color: #0068ff;
     box-shadow: 0 0 0 3px rgba(0, 104, 255, 0.12);
-}
-
-.new-chat-modal__quick-chips {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px;
-    margin-top: 2px;
-}
-
-.new-chat-modal__quick-chip {
-    padding: 4px 10px;
-    border: 1px solid #e2e8f0;
-    border-radius: 14px;
-    background: #f8fafc;
-    color: #475569;
-    font: inherit;
-    font-size: 11.5px;
-    cursor: pointer;
-    transition: background 0.15s, border-color 0.15s, color 0.15s;
-}
-
-.new-chat-modal__quick-chip:hover:not(:disabled) {
-    background: #eff6ff;
-    border-color: #bfdbfe;
-    color: #1d4ed8;
 }
 
 .new-chat-modal__member-row {
@@ -745,95 +713,6 @@
 
 .new-chat-modal__chip button:hover:not(:disabled) {
     color: #dc2626;
-}
-
-.new-chat-modal__contacts {
-    display: flex;
-    flex-direction: column;
-    gap: 6px;
-    margin-top: 4px;
-}
-
-.new-chat-modal__contacts-title {
-    font-size: 12px;
-    font-weight: 500;
-    color: #64748b;
-}
-
-.new-chat-modal__contacts-list {
-    max-height: 148px;
-    overflow-y: auto;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    padding: 4px;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-}
-
-.new-chat-modal__contact-item {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    padding: 7px 10px;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 13px;
-    font-weight: 500;
-    color: #172b4d;
-    transition: background 0.12s;
-}
-
-.new-chat-modal__contact-item:hover {
-    background: #f0f2f5;
-}
-
-.new-chat-modal__contact-item--checked {
-    background: #eff6ff;
-}
-
-.new-chat-modal__contact-item input[type='checkbox'] {
-    accent-color: #0068ff;
-    width: 15px;
-    height: 15px;
-    cursor: pointer;
-}
-
-.new-chat-modal__contact-avatar {
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #dce8f5;
-    color: #24558c;
-    font-size: 12px;
-    font-weight: 700;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-shrink: 0;
-}
-
-.new-chat-modal__contact-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.new-chat-modal__checkbox {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    font-size: 13px;
-    color: #475569;
-    cursor: pointer;
-    user-select: none;
-}
-
-.new-chat-modal__checkbox input {
-    accent-color: #0068ff;
-    width: 15px;
-    height: 15px;
-    cursor: pointer;
 }
 
 .new-chat-modal__notice {

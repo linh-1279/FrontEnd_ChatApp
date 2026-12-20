@@ -11,20 +11,10 @@ type NewConversationModalProps = {
     conversations: Conversation[]
     onClose: () => void
     onSelectConversation: (id: number) => void
-    onAddFriend?: (username: string, greeting?: string) => Promise<void>
-    onCreateGroup?: (
-        groupName: string,
-        members: string[],
-        sendInvite: boolean
-    ) => Promise<void>
+    onAddFriend?: (username: string) => Promise<void>
+    onCreateGroup?: (groupName: string, members: string[]) => Promise<void>
     onJoinGroup?: (groupName: string) => Promise<void>
 }
-
-const QUICK_GREETINGS = [
-    'Xin chào! Kết bạn với mình nhé 👋',
-    'Chào bạn, mình nhắn tin trao đổi chút nhé!',
-    'Kết bạn nhé!'
-]
 
 function isRoomExistError(message: string): boolean {
     const lower = message.toLowerCase()
@@ -46,20 +36,15 @@ function NewConversationModal({
 
     // State cho tab Kết bạn
     const [friendUsername, setFriendUsername] = useState('')
-    const [greeting, setGreeting] = useState('')
 
     // State cho tab Tạo nhóm chat
     const [groupName, setGroupName] = useState('')
     const [memberInput, setMemberInput] = useState('')
     const [memberError, setMemberError] = useState<string | null>(null)
     const [selectedMembers, setSelectedMembers] = useState<string[]>([])
-    const [sendInvite, setSendInvite] = useState(true)
     const [canJoinExistingRoom, setCanJoinExistingRoom] = useState(false)
 
     const normalizedSelf = currentUserName.trim().toLowerCase()
-
-    // Danh sách bạn bè đã có trong hội thoại cá nhân để chọn nhanh khi tạo nhóm
-    const availableContacts = conversations.filter((c) => c.type === 0)
 
     // Kiểm tra xem người dùng đang nhập đã có cuộc trò chuyện cá nhân chưa
     const trimmedFriend = friendUsername.trim()
@@ -148,21 +133,6 @@ function NewConversationModal({
         }
     }
 
-    const handleToggleContact = (name: string) => {
-        setMemberError(null)
-        setSelectedMembers((prev) => {
-            const exists = prev.some(
-                (item) => item.toLowerCase() === name.toLowerCase()
-            )
-            if (exists) {
-                return prev.filter(
-                    (item) => item.toLowerCase() !== name.toLowerCase()
-                )
-            }
-            return [...prev, name]
-        })
-    }
-
     const handleRemoveMember = (name: string) => {
         setSelectedMembers((prev) => prev.filter((item) => item !== name))
     }
@@ -194,7 +164,7 @@ function NewConversationModal({
 
         try {
             setSubmitting(true)
-            await onAddFriend(trimmedFriend, greeting.trim() || undefined)
+            await onAddFriend(trimmedFriend)
             onClose()
         } catch (err) {
             setError(
@@ -255,7 +225,7 @@ function NewConversationModal({
 
         try {
             setSubmitting(true)
-            await onCreateGroup(trimmedGroup, membersToCreate, sendInvite)
+            await onCreateGroup(trimmedGroup, membersToCreate)
             onClose()
         } catch (err) {
             const message =
@@ -435,33 +405,6 @@ function NewConversationModal({
                             </div>
                         )}
 
-                        <div className="new-chat-modal__field">
-                            <label htmlFor="friend-greeting-input">
-                                Lời chào kết bạn (tùy chọn)
-                            </label>
-                            <textarea
-                                id="friend-greeting-input"
-                                rows={2}
-                                placeholder="Nhập lời chào để bắt đầu trò chuyện ngay..."
-                                value={greeting}
-                                onChange={(e) => setGreeting(e.target.value)}
-                                disabled={submitting}
-                            />
-                            <div className="new-chat-modal__quick-chips">
-                                {QUICK_GREETINGS.map((sample) => (
-                                    <button
-                                        key={sample}
-                                        type="button"
-                                        className="new-chat-modal__quick-chip"
-                                        onClick={() => setGreeting(sample)}
-                                        disabled={submitting}
-                                    >
-                                        {sample}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-
                         {error && (
                             <p
                                 className="new-chat-modal__error"
@@ -552,7 +495,7 @@ function NewConversationModal({
                                 <input
                                     id="group-member-input"
                                     type="text"
-                                    placeholder="Nhập tên tài khoản để mời vào nhóm..."
+                                    placeholder="Nhập tên tài khoản để thêm vào nhóm..."
                                     value={memberInput}
                                     onChange={(e) => {
                                         setMemberInput(e.target.value)
@@ -603,70 +546,7 @@ function NewConversationModal({
                                     ))}
                                 </div>
                             )}
-
-                            {/* Danh sách bạn bè đã từng trò chuyện để tick chọn nhanh */}
-                            {availableContacts.length > 0 && (
-                                <div className="new-chat-modal__contacts">
-                                    <span className="new-chat-modal__contacts-title">
-                                        Chọn nhanh từ danh sách trò chuyện
-                                    </span>
-                                    <div className="new-chat-modal__contacts-list">
-                                        {availableContacts.map((contact) => {
-                                            const checked =
-                                                selectedMembers.some(
-                                                    (m) =>
-                                                        m.toLowerCase() ===
-                                                        contact.name.toLowerCase()
-                                                )
-                                            return (
-                                                <label
-                                                    key={contact.id}
-                                                    className={`new-chat-modal__contact-item ${
-                                                        checked
-                                                            ? 'new-chat-modal__contact-item--checked'
-                                                            : ''
-                                                    }`}
-                                                >
-                                                    <input
-                                                        type="checkbox"
-                                                        checked={checked}
-                                                        onChange={() =>
-                                                            handleToggleContact(
-                                                                contact.name
-                                                            )
-                                                        }
-                                                        disabled={submitting}
-                                                    />
-                                                    <span className="new-chat-modal__contact-avatar">
-                                                        {contact.name
-                                                            .charAt(0)
-                                                            .toUpperCase()}
-                                                    </span>
-                                                    <span className="new-chat-modal__contact-name">
-                                                        {contact.name}
-                                                    </span>
-                                                </label>
-                                            )
-                                        })}
-                                    </div>
-                                </div>
-                            )}
                         </div>
-
-                        <label className="new-chat-modal__checkbox">
-                            <input
-                                type="checkbox"
-                                checked={sendInvite}
-                                onChange={(e) =>
-                                    setSendInvite(e.target.checked)
-                                }
-                                disabled={submitting}
-                            />
-                            <span>
-                                Gửi tin nhắn mời vào nhóm cho các thành viên đã
-                                chọn
-                            </span>
-                        </label>
 
                         {error && (
                             <div className="new-chat-modal__error" role="alert">

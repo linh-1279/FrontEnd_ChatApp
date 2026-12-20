@@ -5,6 +5,9 @@ import {  Link, Navigate } from 'react-router-dom'
 
 import { useAppDispatch, useAppSelector } from './.././../../app/hooks'
 import { login } from '../auth'
+import { clearConversations } from '../../conversations/conversationSlice'
+import { syncAccountConversations } from '../../conversations/conversationStorage'
+import { clearMessages } from '../../messages/messageSlice'
 import { loginAccount } from './../../../services/authService'
 
 import AuthLayout from './../../../components/AuthLayout'
@@ -40,13 +43,20 @@ function LoginPage() {
         try{
             setLoading(true);
             setError('')
-            const response = await loginAccount(username.trim(), password);
+            const trimmedUser = username.trim()
+            const response = await loginAccount(trimmedUser, password);
 
             // lưu thông tin đăng nhập
-            localStorage.setItem('username', username.trim())
+            localStorage.setItem('username', trimmedUser)
             localStorage.setItem('RE_LOGIN_CODE', response.RE_LOGIN_CODE)
+
+            // Dọn danh sách của tài khoản cũ và lấy ngay danh sách chat riêng bằng GET_USER_LIST khi đăng nhập
+            dispatch(clearConversations())
+            dispatch(clearMessages())
+            await syncAccountConversations(dispatch, trimmedUser)
+
             // Cập nhật Redux
-            dispatch(login({ user: { username: username.trim() },
+            dispatch(login({ user: { username: trimmedUser },
             reLoginCode: response.RE_LOGIN_CODE}))
         }
     catch(err){

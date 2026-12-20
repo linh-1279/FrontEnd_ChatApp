@@ -13,10 +13,13 @@ export interface Conversation {
     unreadCount: number       // Số tin nhắn chưa đọc
     online?: boolean          // Trạng thái trực tuyến (chỉ cho chat cá nhân)
     members?: string[]        // Danh sách thành viên (chỉ cho nhóm chat)
+    owner?: string            // Tên chủ phòng (chỉ cho nhóm chat)
 }
 
 // Trạng thái phần cuộc trò chuyện
 type ConversationState = {
+    ownerUsername: string | null
+    hasLoaded: boolean
     conversations: Conversation[]
     selectedId: number | null
     loading: boolean
@@ -25,6 +28,8 @@ type ConversationState = {
 }
 
 const initialState: ConversationState = {
+    ownerUsername: null,
+    hasLoaded: false,
     conversations: [],
     selectedId: null,
     loading: false,
@@ -32,15 +37,63 @@ const initialState: ConversationState = {
     selectedConversation: null
 }
 
+function deduplicateConversations(list: Conversation[]): Conversation[] {
+    const seen = new Set<string>()
+    const unique: Conversation[] = []
+
+    for (const item of list) {
+        const trimmedName = item.name.trim()
+        if (!trimmedName) continue
+
+        const key = `${item.type}:${trimmedName.toLowerCase()}`
+        if (seen.has(key)) continue
+        seen.add(key)
+
+        unique.push({
+            ...item,
+            name: trimmedName
+        })
+    }
+
+    return unique
+}
+
 const conversationSlice = createSlice({
     name: 'conversations',
     initialState,
     reducers: {
-        // Thay thế toàn bộ danh sách cuộc trò chuyện
+        // Gắn chủ sở hữu danh sách theo tài khoản đang đăng nhập; nếu đổi tài khoản thì xóa danh sách cũ ngay
+        setConversationOwner: (state, action: PayloadAction<string | null>) => {
+            const nextOwner = action.payload?.trim() || null
+            if (
+                state.ownerUsername?.toLowerCase() !== nextOwner?.toLowerCase()
+            ) {
+                state.conversations = []
+                state.selectedId = null
+                state.selectedConversation = null
+                state.error = null
+                state.hasLoaded = false
+            }
+            state.ownerUsername = nextOwner
+        },
+
+        // Thay thế toàn bộ danh sách cuộc trò chuyện (lọc trùng tự động)
         setConversations: (state, action: PayloadAction<Conversation[]>) => {
-            state.conversations = action.payload
+            const uniqueList = deduplicateConversations(action.payload)
+            state.conversations = uniqueList
+            state.hasLoaded = true
             state.loading = false
             state.error = null
+
+            if (state.selectedId !== null) {
+                const matched = uniqueList.find(
+                    (c) => c.id === state.selectedId
+                )
+                state.selectedConversation = matched ?? null
+                if (!matched) {
+                    state.selectedId = null
+                }
+            }
         },
 
         // Chọn một cuộc trò chuyện
@@ -58,23 +111,61 @@ const conversationSlice = createSlice({
             }
         },
 
-        // Thêm một cuộc trò chuyện mới (tránh thêm trùng tên và loại)
+        // Thêm một cuộc trò chuyện mới (nếu đã tồn tại thì cập nhật thay vì tạo trùng)
         addConversation: (state, action: PayloadAction<Conversation>) => {
-            const exists = state.conversations.some(
+            const trimmedName = action.payload.name.trim()
+            if (!trimmedName) return
+
+            const existingIndex = state.conversations.findIndex(
                 (c) =>
                     c.type === action.payload.type &&
-                    c.name.toLowerCase() === action.payload.name.toLowerCase()
+                    c.name.toLowerCase() === trimmedName.toLowerCase()
             )
 
-            if (!exists) {
-                state.conversations.unshift(action.payload)
+            if (existingIndex === -1) {
+                state.conversations.unshift({
+                    ...action.payload,
+                    name: trimmedName
+                })
+            } else {
+                const existing = state.conversations[existingIndex]
+                if (action.payload.lastMessage) {
+                    existing.lastMessage = action.payload.lastMessage
+                }
+                if (action.payload.lastMessageTime) {
+                    existing.lastMessageTime = action.payload.lastMessageTime
+                }
+                if (action.payload.members !== undefined) {
+                    existing.members = action.payload.members
+                }
+                if (action.payload.owner) {
+                    existing.owner = action.payload.owner
+                }
+                if (state.selectedId === existing.id) {
+                    state.selectedConversation = existing
+                }
+            }
+        },
+
+        // Xóa một cuộc trò chuyện khỏi danh sách (dùng khi rời nhóm)
+        removeConversation: (state, action: PayloadAction<number>) => {
+            state.conversations = state.conversations.filter(
+                (c) => c.id !== action.payload
+            )
+            if (state.selectedId === action.payload) {
+                state.selectedId = null
+                state.selectedConversation = null
             }
         },
 
         clearConversations(state) {
+            state.ownerUsername = null
+            state.hasLoaded = false
             state.conversations = []
             state.selectedId = null
             state.selectedConversation = null
+            state.loading = false
+            state.error = null
         },
 
         // Cập nhật tin nhắn cuối cùng của cuộc trò chuyện
@@ -93,6 +184,10 @@ const conversationSlice = createSlice({
             if (conversation) {
                 conversation.lastMessage = action.payload.lastMessage
                 conversation.lastMessageTime = action.payload.lastMessageTime
+
+                if (state.selectedConversation?.id === conversation.id) {
+                    state.selectedConversation = conversation
+                }
             }
         },
 
@@ -125,9 +220,11 @@ const conversationSlice = createSlice({
 })
 
 export const {
+    setConversationOwner,
     setConversations,
     selectConversation,
     addConversation,
+    removeConversation,
     clearConversations,
     updateLastMessage,
     incrementUnread,

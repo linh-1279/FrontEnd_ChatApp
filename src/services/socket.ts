@@ -21,6 +21,8 @@ type PendingRequest = {
 // Hàm callback dùng khi muốn lắng nghe sự kiện realtime từ server
 type SocketListener = (response: WebSocketResponse) => void
 
+const AUTH_EXEMPT_EVENTS = new Set(['LOGIN', 'RE_LOGIN', 'REGISTER', 'LOGOUT'])
+
 let socket: WebSocket | null = null
 let pendingRequest: Record<string, PendingRequest> = {}
 const eventListeners: Record<string, SocketListener[]> = {}
@@ -46,6 +48,36 @@ function buildRequest(event: string, data?: object) {
     }
 }
 
+// Dọn sạch toàn bộ request đang chờ kèm thông báo lỗi
+function rejectAllPendingRequests(reason: string, excludeEvents?: Set<string>) {
+    Object.keys(pendingRequest).forEach((pendingEvent) => {
+        if (excludeEvents?.has(pendingEvent)) return
+
+        const request = pendingRequest[pendingEvent]
+        if (request) {
+            clearTimeout(request.timer)
+            request.reject(new Error(reason))
+        }
+        delete pendingRequest[pendingEvent]
+    })
+}
+
+// Đóng kết nối WebSocket hiện tại (dùng khi đăng xuất hoặc đổi tài khoản)
+export function closeSocket(): void {
+    const currentSocket = socket
+    socket = null
+
+    rejectAllPendingRequests('Kết nối WebSocket đã được đóng')
+
+    if (
+        currentSocket &&
+        (currentSocket.readyState === WebSocket.OPEN ||
+            currentSocket.readyState === WebSocket.CONNECTING)
+    ) {
+        currentSocket.close()
+    }
+}
+
 // Tạo kết nối WebSocket mới hoặc dùng lại kết nối đang mở
 function connectSocket(): Promise<WebSocket> {
     return new Promise((resolve, reject) => {
@@ -68,7 +100,6 @@ function connectSocket(): Promise<WebSocket> {
                 () => reject(new Error('Không kết nối được với WebSocket')),
                 { once: true }
             )
-            
             connectingSocket.addEventListener(
                 'close',
                 () => reject(new Error('WebSocket đã đóng kết nối')),
@@ -82,18 +113,34 @@ function connectSocket(): Promise<WebSocket> {
         socket = ws
 
         ws.onopen = () => {
+            if (socket !== ws) {
+                ws.close()
+                reject(new Error('Kết nối WebSocket đã bị thay thế'))
+                return
+            }
             console.log('Đã kết nối WebSocket')
             resolve(ws)
         }
 
         // Xử lý mỗi khi server gửi dữ liệu về
         ws.onmessage = (message) => {
+            if (socket !== ws) return
+
             try {
                 const response = JSON.parse(message.data) as WebSocketResponse
                 console.log('Nhận dữ liệu từ server:', response)
                 const event = response.event
 
                 if (!event) return
+
+                // Nếu server trả về AUTH lỗi (ví dụ User not Login), hủy ngay các request đang chờ thay vì chờ timeout 15s
+                if (event === 'AUTH' && response.status === 'error') {
+                    const authMessage =
+                        typeof response.mes === 'string' && response.mes.trim()
+                            ? response.mes
+                            : 'Phiên đăng nhập chưa được xác thực'
+                    rejectAllPendingRequests(authMessage, AUTH_EXEMPT_EVENTS)
+                }
 
                 // Nếu có request đang chờ phản hồi của event này thì trả kết quả về
                 const request = pendingRequest[event]
@@ -114,6 +161,9 @@ function connectSocket(): Promise<WebSocket> {
         }
 
         ws.onerror = () => {
+            if (socket === ws && ws.readyState !== WebSocket.OPEN) {
+                socket = null
+            }
             reject(new Error('Lỗi kết nối WebSocket'))
         }
 
@@ -123,17 +173,10 @@ function connectSocket(): Promise<WebSocket> {
             console.log(event.code)
             console.log(event.reason)
             console.log(event.wasClean)
-            if(socket === ws){
-             socket = null
+            if (socket === ws) {
+                socket = null
+                rejectAllPendingRequests('Kết nối WebSocket đã bị đóng')
             }
-            Object.keys(pendingRequest).forEach((event) => {
-                const request = pendingRequest[event]
-                if (request) {
-                    clearTimeout(request.timer)
-                    request.reject(new Error('Kết nối WebSocket đã bị đóng'))
-                }
-                delete pendingRequest[event]
-            })
         }
     })
 }
@@ -156,6 +199,7 @@ export async function sendWebSocketEvent(
     // Nếu cùng event nhưng đổi nội dung khác (ví dụ đổi người chat) thì hủy yêu cầu cũ
     if (existing) {
         clearTimeout(existing.timer)
+        existing.reject(new Error('Yêu cầu đã được thay thế'))
         delete pendingRequest[event]
     }
 
@@ -180,7 +224,17 @@ export async function sendWebSocketEvent(
         reject: rejectFn,
         timer
     }
-    ws.send(requestJson)
+    try {
+        ws.send(requestJson)
+    } catch (err) {
+        clearTimeout(timer)
+        delete pendingRequest[event]
+        rejectFn(
+            err instanceof Error
+                ? err
+                : new Error('Không thể gửi yêu cầu qua WebSocket')
+        )
+    }
     return promise
 }
 

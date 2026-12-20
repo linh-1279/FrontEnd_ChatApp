@@ -2,6 +2,8 @@ import {  useState } from 'react'
 import {  useNavigate } from 'react-router-dom'
 import { logout } from '../auth'
 import { useAppSelector, useAppDispatch } from './../../../app/hooks'
+import { clearConversations } from '../../conversations/conversationSlice'
+import { clearMessages } from '../../messages/messageSlice'
 
 import EditProfileForm from './../components/EditProfileForm'
 import '../auth.css'
@@ -25,9 +27,11 @@ function ProfilePage(){
                 setError(err.message)
             }
         } finally{
-            // luôn xoá thông tin đăng nhập trên máy sau khi thoát
+            // luôn xoá thông tin đăng nhập và danh sách chat cũ trên máy sau khi thoát
             localStorage.removeItem('username')
             localStorage.removeItem('RE_LOGIN_CODE')
+            dispatch(clearConversations())
+            dispatch(clearMessages())
             dispatch(logout())
             navigate('/login')
             setLoading(false)
