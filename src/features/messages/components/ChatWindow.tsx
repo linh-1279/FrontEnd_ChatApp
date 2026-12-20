@@ -20,6 +20,8 @@ type ChatWindowProps = {
     conversationName: string
     conversationType?: ChatMessageType
     members?: string[]
+    roomOwner?: string
+    onLeaveGroup?: () => Promise<void>
     onSendMessage: (content: string) => void | Promise<void>
     loading: boolean
     error: string | null
@@ -34,6 +36,8 @@ function ChatWindow({
     conversationName,
     conversationType,
     members,
+    roomOwner,
+    onLeaveGroup,
     onSendMessage,
     loading,
     error,
@@ -50,6 +54,9 @@ function ChatWindow({
     const [replyTarget, setReplyTarget] = useState<ReplyPreview | null>(null)
     const [pinnedMessage, setPinnedMessage] = useState<PinnedMessage | null>(null)
     const [reactions, setReactions] = useState<Record<string, string[]>>({})
+    const [showLeaveModal, setShowLeaveModal] = useState(false)
+    const [leavingGroup, setLeavingGroup] = useState(false)
+    const [leaveError, setLeaveError] = useState<string | null>(null)
 
     const pinStorageKey = `pinned_${currentUserName}_${conversationType ?? 0}_${conversationName}`
     const reactionStorageKey = `reactions_${currentUserName}_${conversationType ?? 0}_${conversationName}`
@@ -60,6 +67,9 @@ function ChatWindow({
         setSearchKeyword('')
         setActiveMatchIndex(0)
         setReplyTarget(null)
+        setShowLeaveModal(false)
+        setLeavingGroup(false)
+        setLeaveError(null)
         prevScrollHeightRef.current = null
 
         try {
@@ -223,12 +233,40 @@ function ChatWindow({
         )
     }
 
+    const isRoomOwner =
+        conversationType === 1 &&
+        Boolean(
+            roomOwner &&
+                currentUserName &&
+                roomOwner.trim().toLowerCase() ===
+                    currentUserName.trim().toLowerCase()
+        )
+
+    const handleConfirmLeaveGroup = async () => {
+        if (!onLeaveGroup || leavingGroup) return
+
+        setLeavingGroup(true)
+        setLeaveError(null)
+        try {
+            await onLeaveGroup()
+            setShowLeaveModal(false)
+        } catch (err) {
+            setLeaveError(
+                err instanceof Error ? err.message : 'Không thể rời nhóm chat'
+            )
+        } finally {
+            setLeavingGroup(false)
+        }
+    }
+
     // Hiển thị tiêu đề phụ phù hợp với chat cá nhân (Online/Offline) hay nhóm chat
     const conversationSubtitle =
         conversationType === 1
-            ? members && members.length > 0
-                ? `Nhóm chat • ${members.length + 1} thành viên`
-                : 'Nhóm chat'
+            ? `${
+                  members && members.length > 0
+                      ? `Nhóm chat • ${members.length + 1} thành viên`
+                      : 'Nhóm chat'
+              }${isRoomOwner ? ' • Chủ phòng' : ''}`
             : conversationType === 0
               ? isOnline === true
                   ? 'Đang hoạt động'
@@ -347,8 +385,109 @@ function ChatWindow({
                             </svg>
                         </button>
                     )}
+
+                    {conversationType === 1 && onLeaveGroup && (
+                        <button
+                            type="button"
+                            className={`chat-window__leave-btn ${
+                                isRoomOwner
+                                    ? 'chat-window__leave-btn--disabled'
+                                    : ''
+                            }`}
+                            disabled={isRoomOwner || leavingGroup}
+                            title={
+                                isRoomOwner
+                                    ? 'Chủ phòng không thể rời nhóm'
+                                    : 'Rời nhóm chat'
+                            }
+                            aria-label={
+                                isRoomOwner
+                                    ? 'Chủ phòng không thể rời nhóm'
+                                    : 'Rời nhóm chat'
+                            }
+                            onClick={() => {
+                                setLeaveError(null)
+                                setShowLeaveModal(true)
+                            }}
+                        >
+                            <svg
+                                width="16"
+                                height="16"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                strokeWidth="2"
+                                strokeLinecap="round"
+                                strokeLinejoin="round"
+                                aria-hidden="true"
+                            >
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                <polyline points="16 17 21 12 16 7" />
+                                <line x1="21" y1="12" x2="9" y2="12" />
+                            </svg>
+                            <span>Rời nhóm</span>
+                        </button>
+                    )}
                 </div>
             </header>
+
+            {/* Popup xác nhận rời nhóm chat */}
+            {showLeaveModal && (
+                <div
+                    className="leave-group-modal__backdrop"
+                    onClick={() => {
+                        if (!leavingGroup) setShowLeaveModal(false)
+                    }}
+                    onKeyDown={(e) => {
+                        if (e.key === 'Escape' && !leavingGroup) {
+                            setShowLeaveModal(false)
+                        }
+                    }}
+                    role="dialog"
+                    aria-modal="true"
+                    aria-labelledby="leave-group-modal-title"
+                >
+                    <div
+                        className="leave-group-modal"
+                        onClick={(e) => e.stopPropagation()}
+                    >
+                        <h3
+                            id="leave-group-modal-title"
+                            className="leave-group-modal__title"
+                        >
+                            Rời nhóm chat?
+                        </h3>
+                        <p className="leave-group-modal__desc">
+                            Bạn có chắc chắn muốn rời khỏi nhóm{' '}
+                            <strong>{conversationName}</strong>? Bạn sẽ không
+                            còn thấy nhóm này trong danh sách hội thoại.
+                        </p>
+                        {leaveError && (
+                            <p className="leave-group-modal__error">
+                                {leaveError}
+                            </p>
+                        )}
+                        <div className="leave-group-modal__actions">
+                            <button
+                                type="button"
+                                className="leave-group-modal__btn leave-group-modal__btn--cancel"
+                                disabled={leavingGroup}
+                                onClick={() => setShowLeaveModal(false)}
+                            >
+                                Hủy
+                            </button>
+                            <button
+                                type="button"
+                                className="leave-group-modal__btn leave-group-modal__btn--danger"
+                                disabled={leavingGroup}
+                                onClick={handleConfirmLeaveGroup}
+                            >
+                                {leavingGroup ? 'Đang rời...' : 'Rời nhóm'}
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             {/* Thanh tin nhắn đã ghim ngay dưới Header */}
             {pinnedMessage && (

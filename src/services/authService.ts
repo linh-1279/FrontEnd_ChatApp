@@ -1,4 +1,4 @@
-import { sendWebSocketEvent, type WebSocketResponse } from './socket'
+import { closeSocket, sendWebSocketEvent, type WebSocketResponse } from './socket'
 
 // Lấy thông báo lỗi từ Server
 function getErrorMessage(
@@ -17,6 +17,8 @@ export async function loginAccount(
     user: string,
     pass: string
 ): Promise<{ RE_LOGIN_CODE: string }> {
+    // Đóng kết nối cũ (nếu có) để tài khoản mới luôn dùng phiên WebSocket riêng biệt
+    closeSocket()
 
     const response = await sendWebSocketEvent('LOGIN', {
         user,
@@ -87,12 +89,16 @@ export async function registerAccount(
 
 // Đăng xuất
 export async function logoutAccount(): Promise<void> {
+    try {
+        const response = await sendWebSocketEvent('LOGOUT')
 
-    const response = await sendWebSocketEvent('LOGOUT')
-
-    if (response.status !== 'success') {
-        throw new Error(
-            getErrorMessage(response, 'Đăng xuất thất bại')
-        )
+        if (response.status !== 'success') {
+            throw new Error(
+                getErrorMessage(response, 'Đăng xuất thất bại')
+            )
+        }
+    } finally {
+        // Luôn đóng WebSocket khi đăng xuất để tránh rò rỉ phiên sang tài khoản khác
+        closeSocket()
     }
 }

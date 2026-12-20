@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import type { Conversation } from './conversationSlice'
 import ConversationItem from './components/ConversationItem'
@@ -18,12 +18,8 @@ type ConversationListProps = {
     currentUserEmail?: string
     onOpenProfile?: () => void
     onLogout?: () => Promise<void> | void
-    onAddFriend?: (username: string, greeting?: string) => Promise<void>
-    onCreateGroup?: (
-        groupName: string,
-        members: string[],
-        sendInvite: boolean
-    ) => Promise<void>
+    onAddFriend?: (username: string) => Promise<void>
+    onCreateGroup?: (groupName: string, members: string[]) => Promise<void>
     onJoinGroup?: (groupName: string) => Promise<void>
 }
 
@@ -45,18 +41,82 @@ function ConversationList({
     const [activeTab, setActiveTab] = useState<FilterTab>('all')
     const [isNewModalOpen, setIsNewModalOpen] = useState(false)
 
-    // Lọc danh sách theo tab (Tất cả / Cá nhân / Nhóm) và từ khóa tìm kiếm
-    const filteredConversations = conversations.filter((conversation) => {
-        if (activeTab === 'people' && conversation.type !== 0) return false
-        if (activeTab === 'room' && conversation.type !== 1) return false
+    // Chuẩn hóa danh sách riêng cho tài khoản hiện tại: bỏ trùng, loại chính mình, sắp xếp mới nhất lên đầu
+    const accountConversations = useMemo(() => {
+        const normalizedSelf = currentUserName.trim().toLowerCase()
+        const seen = new Set<string>()
+        const cleanList: Conversation[] = []
 
-        return conversation.name
-            .toLowerCase()
-            .includes(searchText.toLowerCase())
-    })
+        for (const conversation of conversations) {
+            const trimmedName = conversation.name.trim()
+            if (!trimmedName) continue
+
+            if (
+                conversation.type === 0 &&
+                normalizedSelf &&
+                trimmedName.toLowerCase() === normalizedSelf
+            ) {
+                continue
+            }
+
+            const key = `${conversation.type}:${trimmedName.toLowerCase()}`
+            if (seen.has(key)) continue
+            seen.add(key)
+
+            cleanList.push({
+                ...conversation,
+                name: trimmedName
+            })
+        }
+
+        return cleanList.sort((a, b) => {
+            if (a.lastMessageTime && b.lastMessageTime) {
+                return b.lastMessageTime.localeCompare(a.lastMessageTime)
+            }
+            if (a.lastMessageTime) return -1
+            if (b.lastMessageTime) return 1
+            return 0
+        })
+    }, [conversations, currentUserName])
+
+    // Đếm số lượng theo từng tab
+    const tabCounts = useMemo(() => {
+        let people = 0
+        let room = 0
+        for (const item of accountConversations) {
+            if (item.type === 1) room += 1
+            else people += 1
+        }
+        return {
+            all: accountConversations.length,
+            people,
+            room
+        }
+    }, [accountConversations])
+
+    // Lọc danh sách theo tab (Tất cả / Cá nhân / Nhóm) và từ khóa tìm kiếm
+    const normalizedKeyword = searchText.trim().toLowerCase()
+    const filteredConversations = useMemo(
+        () =>
+            accountConversations.filter((conversation) => {
+                if (activeTab === 'people' && conversation.type !== 0) {
+                    return false
+                }
+                if (activeTab === 'room' && conversation.type !== 1) {
+                    return false
+                }
+
+                if (!normalizedKeyword) return true
+                return conversation.name
+                    .toLowerCase()
+                    .includes(normalizedKeyword)
+            }),
+        [accountConversations, activeTab, normalizedKeyword]
+    )
 
     return (
-        <aside className="conversation-sidebar">{ }
+        <aside className="conversation-sidebar">
+            {/* Header: menu tài khoản và nút dấu + để kết bạn / tạo nhóm chat */}
             <header className="conversation-sidebar__header">
                 <div className="conversation-sidebar__user">
                     <UserMenu
@@ -108,40 +168,43 @@ function ConversationList({
             <div className="conversation-sidebar__tabs">
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${activeTab === 'all'
-                        ? 'conversation-sidebar__tab--active'
-                        : ''
-                        }`}
+                    className={`conversation-sidebar__tab ${
+                        activeTab === 'all'
+                            ? 'conversation-sidebar__tab--active'
+                            : ''
+                    }`}
                     onClick={() => setActiveTab('all')}
                 >
-                    Tất cả
+                    Tất cả ({tabCounts.all})
                 </button>
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${activeTab === 'people'
-                        ? 'conversation-sidebar__tab--active'
-                        : ''
-                        }`}
+                    className={`conversation-sidebar__tab ${
+                        activeTab === 'people'
+                            ? 'conversation-sidebar__tab--active'
+                            : ''
+                    }`}
                     onClick={() => setActiveTab('people')}
                 >
-                    Cá nhân
+                    Cá nhân ({tabCounts.people})
                 </button>
                 <button
                     type="button"
-                    className={`conversation-sidebar__tab ${activeTab === 'room'
-                        ? 'conversation-sidebar__tab--active'
-                        : ''
-                        }`}
+                    className={`conversation-sidebar__tab ${
+                        activeTab === 'room'
+                            ? 'conversation-sidebar__tab--active'
+                            : ''
+                    }`}
                     onClick={() => setActiveTab('room')}
                 >
-                    Nhóm
+                    Nhóm ({tabCounts.room})
                 </button>
             </div>
 
             {/* Danh sách cuộc trò chuyện */}
             <div className="conversation-sidebar__list">
-                {/* Trạng thái tải */}
-                {loading && (
+                {/* Trạng thái tải khi chưa có dữ liệu */}
+                {loading && accountConversations.length === 0 && (
                     <p className="conversation-sidebar__status">
                         Đang tải danh sách...
                     </p>
@@ -155,20 +218,21 @@ function ConversationList({
                 )}
 
                 {/* Không tìm thấy */}
-                {!loading && !error && filteredConversations.length === 0 && (
-                    <p className="conversation-sidebar__status">
-                        {searchText
-                            ? 'Không tìm thấy cuộc trò chuyện'
-                            : 'Chưa có cuộc trò chuyện nào'}
-                    </p>
-                )}
-
-                {/* Danh sách */}
                 {!loading &&
                     !error &&
+                    filteredConversations.length === 0 && (
+                        <p className="conversation-sidebar__status">
+                            {normalizedKeyword
+                                ? 'Không tìm thấy cuộc trò chuyện'
+                                : 'Chưa có cuộc trò chuyện nào'}
+                        </p>
+                    )}
+
+                {/* Danh sách */}
+                {!error &&
                     filteredConversations.map((conversation) => (
                         <ConversationItem
-                            key={`${conversation.type}-${conversation.id}-${conversation.name}`}
+                            key={`${currentUserName}-${conversation.type}-${conversation.name.toLowerCase()}`}
                             conversation={conversation}
                             isSelected={conversation.id === selectedId}
                             onSelect={onSelectConversation}
@@ -180,7 +244,7 @@ function ConversationList({
             {isNewModalOpen && (
                 <NewConversationModal
                     currentUserName={currentUserName}
-                    conversations={conversations}
+                    conversations={accountConversations}
                     onClose={() => setIsNewModalOpen(false)}
                     onSelectConversation={onSelectConversation}
                     onAddFriend={onAddFriend}
